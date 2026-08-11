@@ -1,0 +1,2844 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CartazPRO — Gerenciador de Cartazes e Etiquetas</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800;900&family=Poppins:wght@600;700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=Oswald:wght@400;500;600;700&family=Playfair+Display:wght@400;600;700;800&family=Bebas+Neue&family=Caveat:wght@500;600;700&family=Roboto+Slab:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Tailwind -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Lucide Icons -->
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+<!-- QRCode.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<!-- JsBarcode -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/JsBarcode/3.11.5/JsBarcode.all.min.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['Archivo', 'sans-serif'],
+          tag: ['Poppins', 'sans-serif'],
+          sans: ['IBM Plex Sans', 'sans-serif'],
+        },
+      }
+    }
+  }
+</script>
+
+<style>
+  :root{
+    --ink:#1C1917;
+    --ink-soft:#57534E;
+    --ink-faint:#A8A29E;
+    --paper:#F2F1EE;
+    --surface:#FFFFFF;
+    --line:#E7E5E2;
+    --accent:#C2660D;
+    --accent-dark:#9A4E0A;
+    --accent-ink:#FFFFFF;
+    --accent-soft:#FDECD8;
+    --verde:#166534;
+    --verde-soft:#DCFCE7;
+    --danger:#B91C1C;
+    --danger-soft:#FEE2E2;
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .font-display{ font-family:'Archivo', sans-serif; }
+  .font-tag{ font-family:'Poppins', sans-serif; }
+  .tabular{ font-variant-numeric: tabular-nums; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{ width:10px; height:10px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+  ::-webkit-scrollbar-thumb{ background:#D6D3CE; border-radius:99px; border:2px solid var(--paper); }
+  ::-webkit-scrollbar-thumb:hover{ background:#BEBAB3; }
+
+  /* Signature: furo de etiqueta (punch hole) — usado apenas em cards que representam
+     um cartaz/etiqueta físico real (fila de impressão e biblioteca de modelos) */
+  .tag-card{
+    position:relative;
+    background:
+      radial-gradient(circle 6px at 22px 22px, var(--paper) 6px, transparent 6.5px),
+      var(--surface);
+    border:1px solid var(--line);
+  }
+  .tag-card::before{
+    content:"";
+    position:absolute; left:22px; top:22px;
+    width:12px; height:12px; margin:-6px 0 0 -6px;
+    border-radius:50%;
+    border:1px dashed #D6D3CE;
+    pointer-events:none;
+  }
+
+  /* Nav */
+  .nav-btn{
+    display:flex; align-items:center; gap:0.65rem;
+    padding:0.62rem 0.85rem;
+    border-radius:0.85rem;
+    color:var(--ink-soft);
+    font-weight:600;
+    font-size:0.875rem;
+    transition:background .15s ease, color .15s ease;
+    width:100%;
+    text-align:left;
+  }
+  .nav-btn:hover{ background:#EAE8E3; color:var(--ink); }
+  .nav-btn.active{ background:var(--ink); color:#fff; }
+  .nav-btn .badge{
+    margin-left:auto;
+    font-size:0.7rem;
+    font-weight:700;
+    background:var(--accent-soft);
+    color:var(--accent-dark);
+    padding:0.05rem 0.45rem;
+    border-radius:99px;
+  }
+  .nav-btn.active .badge{ background:rgba(255,255,255,.18); color:#fff; }
+
+  .mobile-tab-btn{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:0.15rem; padding:0.4rem 0.25rem; color:var(--ink-faint); font-size:0.62rem; font-weight:600;
+    flex:1; border-radius:0.75rem;
+  }
+  .mobile-tab-btn.active{ color:var(--accent-dark); background:var(--accent-soft); }
+
+  /* Buttons */
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:0.45rem;
+    font-weight:600; font-size:0.85rem;
+    padding:0.6rem 1.05rem;
+    border-radius:0.85rem;
+    transition:all .15s ease;
+    white-space:nowrap;
+  }
+  .btn:active{ transform:translateY(1px); }
+  .btn-primary{ background:var(--accent); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.05), 0 4px 10px -4px rgba(194,102,13,.55); }
+  .btn-primary:hover{ background:var(--accent-dark); }
+  .btn-dark{ background:var(--ink); color:#fff; }
+  .btn-dark:hover{ background:#000; }
+  .btn-ghost{ background:transparent; color:var(--ink-soft); border:1px solid var(--line); }
+  .btn-ghost:hover{ background:var(--surface); color:var(--ink); border-color:#D6D3CE; }
+  .btn-danger-ghost{ background:transparent; color:var(--danger); border:1px solid #F3D2D2; }
+  .btn-danger-ghost:hover{ background:var(--danger-soft); }
+  .btn-sm{ padding:0.4rem 0.7rem; font-size:0.78rem; border-radius:0.65rem; }
+  .btn-icon{ padding:0.55rem; border-radius:0.7rem; }
+  .btn:disabled{ opacity:.45; pointer-events:none; }
+
+  /* Inputs */
+  .field-label{ font-size:0.78rem; font-weight:600; color:var(--ink-soft); margin-bottom:0.35rem; display:block; }
+  .input, select.input, textarea.input{
+    width:100%;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:0.75rem;
+    padding:0.62rem 0.8rem;
+    font-size:0.875rem;
+    color:var(--ink);
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  .input:focus, select.input:focus, textarea.input:focus{
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft);
+  }
+  .input::placeholder{ color:var(--ink-faint); }
+
+  /* Cards */
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:1.25rem; }
+  .card-pad{ padding:1.25rem; }
+
+  /* Chips de tamanho/orientação (Fila de Impressão) */
+  .size-chip{
+    display:inline-flex; align-items:center; gap:0.5rem;
+    padding:0.6rem 1.1rem; border-radius:0.9rem;
+    border:1.5px solid var(--line); background:var(--surface);
+    font-family:'Archivo', sans-serif; font-weight:800; font-size:0.95rem; color:var(--ink-soft);
+    transition:all .15s ease; cursor:pointer;
+  }
+  .size-chip:hover:not(.empty){ border-color:#D6D3CE; }
+  .size-chip .chip-count{
+    font-family:'IBM Plex Sans', sans-serif; font-size:0.68rem; font-weight:700;
+    background:var(--paper); color:var(--ink-faint);
+    padding:0.1rem 0.45rem; border-radius:99px; min-width:1.4rem; text-align:center;
+  }
+  .size-chip.active{ border-color:var(--accent); background:var(--accent-soft); color:var(--accent-dark); }
+  .size-chip.active .chip-count{ background:var(--accent); color:#fff; }
+  .size-chip.empty{ opacity:.4; cursor:not-allowed; }
+  .orient-chip{
+    display:inline-flex; align-items:center; gap:0.4rem;
+    padding:0.42rem 0.9rem; border-radius:0.7rem;
+    border:1.5px solid var(--line); background:var(--surface);
+    font-weight:600; font-size:0.78rem; color:var(--ink-soft);
+    transition:all .15s ease; cursor:pointer;
+  }
+  .orient-chip .chip-count{ font-size:0.68rem; font-weight:700; color:var(--ink-faint); }
+  .orient-chip.active{ border-color:var(--ink); background:var(--ink); color:#fff; }
+  .orient-chip.active .chip-count{ color:rgba(255,255,255,.75); }
+
+  /* Fade / animações (com moderação) */
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(6px);} to{ opacity:1; transform:translateY(0);} }
+  .animate-in{ animation:fadeUp .25s ease both; }
+  @media (prefers-reduced-motion: reduce){ .animate-in{ animation:none; } }
+
+  /* Toast */
+  #toast-container{ position:fixed; bottom:1.25rem; right:1.25rem; z-index:100; display:flex; flex-direction:column; gap:0.6rem; max-width:22rem; }
+  .toast{
+    display:flex; align-items:flex-start; gap:0.6rem;
+    background:var(--ink); color:#fff;
+    padding:0.75rem 0.9rem; border-radius:0.9rem;
+    font-size:0.83rem; font-weight:500;
+    box-shadow:0 10px 30px -8px rgba(0,0,0,.35);
+    animation:fadeUp .2s ease both;
+  }
+  .toast.success{ background:#0F3D28; }
+  .toast.error{ background:#4C1414; }
+  .toast .toast-icon{ flex-shrink:0; margin-top:1px; }
+
+  /* Modal */
+  .modal-backdrop{ position:fixed; inset:0; background:rgba(28,25,23,.55); backdrop-filter:blur(2px); z-index:90; display:flex; align-items:center; justify-content:center; padding:1rem; }
+  .modal-box{ background:var(--surface); border-radius:1.25rem; max-width:28rem; width:100%; box-shadow:0 25px 60px -15px rgba(0,0,0,.35); }
+
+  /* ===================== EDITOR VISUAL / CANVAS ===================== */
+  .canvas-page{
+    position:relative;
+    background:#fff;
+    overflow:hidden;
+    box-shadow:0 1px 3px rgba(0,0,0,.08), 0 20px 40px -20px rgba(0,0,0,.25);
+    margin:0 auto;
+  }
+  .canvas-el{
+    position:absolute;
+    cursor:move;
+    outline:2px solid transparent;
+    outline-offset:2px;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+  }
+  .canvas-el.selected{ outline:2px solid var(--accent); z-index:999 !important; }
+  .canvas-el-content{ width:100%; height:100%; display:flex; overflow:hidden; }
+  .canvas-el.hidden-el{ display:none; }
+  .resize-handle{
+    display:none; position:absolute; right:-7px; bottom:-7px;
+    width:14px; height:14px; background:var(--accent);
+    border:2px solid #fff; border-radius:50%;
+    cursor:nwse-resize; box-shadow:0 1px 3px rgba(0,0,0,.3);
+  }
+  .canvas-el.selected .resize-handle{ display:block; }
+  .guide-line{ position:absolute; background:var(--accent); z-index:1000; pointer-events:none; display:none; }
+  .guide-v{ top:0; bottom:0; width:1px; }
+  .guide-h{ left:0; right:0; height:1px; }
+
+  #editor-canvas-wrapper{ touch-action:none; }
+
+  /* ===================== IMPRESSÃO ===================== */
+  /* Fica fora da tela (não display:none) para que, no momento de montar a
+     impressão, os elementos continuem mensuráveis via getBoundingClientRect —
+     isso é essencial para o cálculo de tamanho de fonte proporcional. */
+  #print-area{ position:fixed; top:0; left:-99999px; overflow:hidden; }
+  .print-page{
+    position:relative;
+    overflow:hidden;
+    page-break-after:always;
+    break-after:page;
+  }
+  .print-page:last-child{ page-break-after:auto; break-after:auto; }
+  .etiqueta-grid{ display:grid; width:100%; height:100%; }
+  .etiqueta-cell{ position:relative; overflow:hidden; border:1px dashed #cbd5e1; }
+
+  /* ===================== OTIMIZAÇÕES PARA CELULAR ===================== */
+  @media (max-width: 767px){
+    /* Campos com menos de 16px fazem o iOS Safari dar zoom automático ao focar */
+    .input, select.input, textarea.input{ font-size:16px; }
+
+    /* Alvos de toque maiores (recomendação ~44px) */
+    .btn{ min-height:2.7rem; }
+    .btn-sm{ padding:0.6rem 0.9rem; font-size:0.85rem; min-height:2.5rem; }
+    .btn-icon{ padding:0.7rem; min-width:2.7rem; min-height:2.7rem; }
+    .resize-handle{ width:24px; height:24px; right:-12px; bottom:-12px; }
+    #layers-list button{ padding:0.45rem; }
+    [data-copias-id], [data-size-id]{ padding-top:0.6rem !important; padding-bottom:0.6rem !important; font-size:16px !important; }
+
+    /* Cards mais enxutos para sobrar largura útil */
+    .card-pad{ padding:1rem; }
+
+    /* Chips de tamanho/orientação maiores para o dedo */
+    .size-chip{ padding:0.7rem 1.05rem; font-size:1rem; }
+    .orient-chip{ padding:0.55rem 0.95rem; font-size:0.82rem; }
+
+    /* Linha de produto na fila: nome ocupa a linha toda, controles ficam agrupados embaixo */
+    .queue-row-controls{ width:100%; justify-content:space-between; }
+  }
+
+  /* Modal nunca deve ultrapassar a altura da tela — sempre rola internamente */
+  .modal-box{ max-height:calc(100vh - 2rem); overflow-y:auto; }
+
+  @media print{
+    body *{ visibility:hidden; }
+    #print-area, #print-area *{ visibility:visible; }
+    #print-area{ display:block !important; position:absolute; top:0; left:0; width:100%; margin:0; padding:0; }
+    .no-print{ display:none !important; }
+    html,body{ margin:0; padding:0; background:#fff !important; }
+  }
+</style>
+</head>
+<body class="antialiased">
+
+<div class="flex h-screen overflow-hidden" id="app-shell">
+
+  <!-- ============ SIDEBAR (desktop/tablet) ============ -->
+  <aside class="hidden md:flex md:flex-col w-60 lg:w-64 bg-white border-r border-[var(--line)] no-print shrink-0">
+    <div class="h-16 flex items-center gap-2.5 px-5 border-b border-[var(--line)]">
+      <div class="w-9 h-9 rounded-xl bg-[var(--accent)] flex items-center justify-center text-white shrink-0">
+        <i data-lucide="tag" class="w-[18px] h-[18px]"></i>
+      </div>
+      <div class="leading-tight">
+        <div class="font-display font-800 text-[15px] tracking-tight" style="font-weight:800;">DelMoro Cartazes <span style="color:var(--accent);">PRO</span></div>
+        <div class="text-[10.5px] text-[var(--ink-faint)] font-medium -mt-0.5">Ofertas &amp; Etiquetas</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <button class="nav-btn active" data-tab="cadastro">
+        <i data-lucide="clipboard-list" class="w-[17px] h-[17px]"></i> Cadastro
+      </button>
+      <button class="nav-btn" data-tab="editor">
+        <i data-lucide="palette" class="w-[17px] h-[17px]"></i> Editor Visual
+      </button>
+      <button class="nav-btn" data-tab="fila">
+        <i data-lucide="printer" class="w-[17px] h-[17px]"></i> Fila de Impressão
+        <span class="badge" id="queue-count-badge">0</span>
+      </button>
+      <button class="nav-btn" data-tab="modelos">
+        <i data-lucide="layout-template" class="w-[17px] h-[17px]"></i> Modelos
+      </button>
+      <button class="nav-btn" data-tab="estatisticas">
+        <i data-lucide="bar-chart-3" class="w-[17px] h-[17px]"></i> Estatísticas
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-[var(--line)]">
+      <div class="text-[11px] text-[var(--ink-faint)] leading-relaxed">
+        Dados salvos neste navegador.<br>Exporte backups na Fila de Impressão.
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="flex-1 flex flex-col min-w-0">
+
+    <!-- Mobile top bar -->
+    <header class="md:hidden flex items-center gap-2.5 px-4 h-14 bg-white border-b border-[var(--line)] no-print shrink-0">
+      <div class="w-8 h-8 rounded-lg bg-[var(--accent)] flex items-center justify-center text-white shrink-0">
+        <i data-lucide="tag" class="w-4 h-4"></i>
+      </div>
+      <div class="font-display font-800 text-sm" style="font-weight:800;">Cartaz<span style="color:var(--accent);">PRO</span></div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto pb-20 md:pb-0">
+
+      <!-- ============ TAB: CADASTRO ============ -->
+      <div id="tab-content-cadastro" class="tab-panel animate-in">
+        <div class="max-w-6xl mx-auto px-5 md:px-8 py-6 md:py-8">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h1 class="font-display text-2xl md:text-[26px] tracking-tight" style="font-weight:800;">Cadastro de produtos</h1>
+              <p class="text-sm text-[var(--ink-soft)] mt-1">Preencha os dados e veja a placa se montar ao vivo.</p>
+            </div>
+            <button id="btn-open-batch-import" class="btn btn-ghost">
+              <i data-lucide="clipboard-paste" class="w-4 h-4"></i> Importar em lote
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+
+            <!-- Cadastro individual -->
+            <div class="lg:col-span-2 card card-pad h-fit">
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent-dark)]"><i data-lucide="package-plus" class="w-[17px] h-[17px]"></i></div>
+                <h2 class="font-display font-700 text-[15px]" style="font-weight:700;">Cadastro individual</h2>
+              </div>
+
+              <form id="form-cadastro" class="space-y-3.5">
+                <div>
+                  <label class="field-label">Nome do produto *</label>
+                  <input class="input" id="input-nome" type="text" placeholder="Ex: Tomate Salada" required>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">Embalagem / unidade</label>
+                    <input class="input" id="input-embalagem" type="text" placeholder="Ex: kg, un, 500g">
+                  </div>
+                  <div>
+                    <label class="field-label">Cópias</label>
+                    <input class="input tabular" id="input-copias" type="number" min="1" value="1">
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">Preço de (opcional)</label>
+                    <input class="input tabular" id="input-precoDe" type="text" inputmode="decimal" placeholder="0,00">
+                  </div>
+                  <div>
+                    <label class="field-label">Preço por *</label>
+                    <input class="input tabular" id="input-precoPor" type="text" inputmode="decimal" placeholder="0,00" required>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">Validade da oferta</label>
+                    <input class="input" id="input-validade" type="date">
+                  </div>
+                  <div>
+                    <label class="field-label">Modelo</label>
+                    <select class="input" id="select-template"></select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="field-label">Tamanho da folha</label>
+                    <select class="input" id="input-pageSize">
+                      <option value="A3">A3</option>
+                      <option value="A4" selected>A4</option>
+                      <option value="A5">A5</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="field-label">Orientação</label>
+                    <select class="input" id="input-orientation">
+                      <option value="retrato" selected>Retrato</option>
+                      <option value="paisagem">Paisagem</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-full mt-1">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Adicionar à fila
+                </button>
+              </form>
+            </div>
+
+            <!-- Pré-visualização ao vivo -->
+            <div class="lg:col-span-3 card card-pad h-fit">
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent-dark)]"><i data-lucide="eye" class="w-[17px] h-[17px]"></i></div>
+                <div>
+                  <h2 class="font-display font-700 text-[15px]" style="font-weight:700;">Pré-visualização da placa</h2>
+                  <p class="text-xs text-[var(--ink-soft)]">Arraste os elementos ou toque neles para ajustar o layout</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-[1fr_210px] gap-4">
+                <div class="flex flex-col items-center min-w-0">
+                  <span id="cadastro-canvas-label" class="text-[11px] font-semibold text-[var(--ink-faint)] tabular mb-2 self-start"></span>
+                  <div id="cadastro-canvas-wrapper" class="relative w-full flex items-center justify-center py-1">
+                    <div id="cadastro-canvas" class="canvas-page"></div>
+                    <div class="guide-line guide-v"></div>
+                    <div class="guide-line guide-h"></div>
+                  </div>
+                </div>
+                <div id="cadastro-properties-panel" class="border-t sm:border-t-0 sm:border-l border-[var(--line)] pt-4 sm:pt-0 sm:pl-4">
+                  <p class="text-xs text-[var(--ink-faint)] py-6 text-center">Toque em um elemento da placa para ajustar fonte, tamanho, cor, negrito ou posição.</p>
+                </div>
+              </div>
+              <p class="text-[11px] text-[var(--ink-faint)] mt-3 flex items-start gap-1"><i data-lucide="info" class="w-3 h-3 mt-0.5 shrink-0"></i> Para adicionar logo, QR Code, código de barras ou reorganizar camadas, use o Editor Visual completo depois de adicionar à fila.</p>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ TAB: EDITOR VISUAL ============ -->
+      <div id="tab-content-editor" class="tab-panel hidden">
+        <div class="max-w-[1500px] mx-auto px-5 md:px-8 py-6 md:py-8">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h1 class="font-display text-2xl md:text-[26px] tracking-tight" style="font-weight:800;">Editor visual</h1>
+              <p class="text-sm text-[var(--ink-soft)] mt-1">Arraste, redimensione e monte o layout de cada cartaz.</p>
+            </div>
+            <button id="btn-save-as-template" class="btn btn-ghost">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar como modelo
+            </button>
+          </div>
+
+          <!-- Toolbar -->
+          <div class="card card-pad mb-5">
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="min-w-[220px] flex-1">
+                <label class="field-label">Produto em edição</label>
+                <select class="input" id="select-editor-product"></select>
+              </div>
+              <div class="min-w-[110px]">
+                <label class="field-label">Tamanho</label>
+                <select class="input" id="select-editor-pageSize">
+                  <option value="A3">A3</option>
+                  <option value="A4">A4</option>
+                  <option value="A5">A5</option>
+                </select>
+              </div>
+              <div class="min-w-[130px]">
+                <label class="field-label">Orientação</label>
+                <select class="input" id="select-editor-orientation">
+                  <option value="retrato">Retrato</option>
+                  <option value="paisagem">Paisagem</option>
+                </select>
+              </div>
+              <div class="h-9 w-px bg-[var(--line)] mx-1 hidden lg:block"></div>
+              <div class="min-w-[200px]">
+                <label class="field-label">Aplicar modelo</label>
+                <select class="input" id="select-editor-template"></select>
+              </div>
+              <button id="btn-apply-template" class="btn btn-ghost">
+                <i data-lucide="wand-2" class="w-4 h-4"></i> Aplicar
+              </button>
+              <div class="h-9 w-px bg-[var(--line)] mx-1 hidden lg:block"></div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-add-freetext" class="btn btn-ghost btn-icon" title="Adicionar texto livre"><i data-lucide="type" class="w-4 h-4"></i></button>
+                <button id="btn-add-image" class="btn btn-ghost btn-icon" title="Adicionar imagem / logo"><i data-lucide="image-plus" class="w-4 h-4"></i></button>
+                <button id="btn-add-qrcode" class="btn btn-ghost btn-icon" title="Adicionar QR Code"><i data-lucide="qr-code" class="w-4 h-4"></i></button>
+                <button id="btn-add-barcode" class="btn btn-ghost btn-icon" title="Adicionar código de barras"><i data-lucide="barcode" class="w-4 h-4"></i></button>
+                <input type="file" id="input-image-upload" accept="image/*" class="hidden">
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty state -->
+          <div id="editor-empty-state" class="card card-pad text-center py-16 hidden">
+            <div class="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center mx-auto mb-4"><i data-lucide="palette" class="w-6 h-6"></i></div>
+            <h3 class="font-display font-700 text-base" style="font-weight:700;">Nenhum produto para editar</h3>
+            <p class="text-sm text-[var(--ink-soft)] mt-1.5 max-w-sm mx-auto">Cadastre um produto na aba Cadastro. Assim que houver um item na fila, ele aparece aqui pronto para ser desenhado.</p>
+          </div>
+
+          <!-- Editor grid -->
+          <div id="editor-main-grid" class="grid grid-cols-1 lg:grid-cols-[220px_1fr_250px] gap-5 hidden">
+
+            <!-- Camadas -->
+            <div class="card card-pad order-2 lg:order-1">
+              <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="layers" class="w-4 h-4 text-[var(--ink-soft)]"></i>
+                <h3 class="font-display font-700 text-[13px]" style="font-weight:700;">Camadas</h3>
+              </div>
+              <div id="layers-list" class="space-y-1.5 max-h-[420px] lg:max-h-none overflow-y-auto"></div>
+            </div>
+
+            <!-- Canvas -->
+            <div class="card card-pad order-1 lg:order-2 flex flex-col items-center">
+              <div class="flex items-center justify-between w-full mb-4">
+                <span id="editor-canvas-label" class="text-xs font-semibold text-[var(--ink-soft)] tabular"></span>
+                <div class="flex items-center gap-1 text-[11px] text-[var(--ink-faint)]">
+                  <i data-lucide="move" class="w-3.5 h-3.5"></i> arraste para posicionar · use o furo para redimensionar
+                </div>
+              </div>
+              <div id="editor-canvas-wrapper" class="relative w-full flex items-center justify-center py-2 overflow-x-auto">
+                <div id="editor-canvas" class="canvas-page"></div>
+                <div class="guide-line guide-v" id="guide-v"></div>
+                <div class="guide-line guide-h" id="guide-h"></div>
+              </div>
+            </div>
+
+            <!-- Propriedades -->
+            <div class="card card-pad order-3 lg:order-3">
+              <div class="flex items-center gap-2 mb-3">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-[var(--ink-soft)]"></i>
+                <h3 class="font-display font-700 text-[13px]" style="font-weight:700;">Propriedades</h3>
+              </div>
+              <div id="properties-panel">
+                <p class="text-xs text-[var(--ink-faint)] py-6 text-center">Selecione um elemento no canvas ou nas camadas.</p>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ TAB: FILA DE IMPRESSÃO ============ -->
+      <div id="tab-content-fila" class="tab-panel hidden">
+        <div class="max-w-6xl mx-auto px-5 md:px-8 py-6 md:py-8">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="font-display text-2xl md:text-[26px] tracking-tight" style="font-weight:800;">Fila de impressão</h1>
+              <p class="text-sm text-[var(--ink-soft)] mt-1">Revise, configure o papel e envie o lote para a impressora.</p>
+            </div>
+          </div>
+
+          <!-- Quick stats -->
+          <div class="grid grid-cols-3 gap-3 mb-5">
+            <div class="card card-pad !py-3.5 text-center">
+              <div class="font-display tabular text-xl md:text-2xl" style="font-weight:800;" id="stat-total-produtos">0</div>
+              <div class="text-[11px] text-[var(--ink-soft)] font-medium mt-0.5">produtos na fila</div>
+            </div>
+            <div class="card card-pad !py-3.5 text-center">
+              <div class="font-display tabular text-xl md:text-2xl" style="font-weight:800;" id="stat-total-copias">0</div>
+              <div class="text-[11px] text-[var(--ink-soft)] font-medium mt-0.5">cópias no total</div>
+            </div>
+            <div class="card card-pad !py-3.5 text-center">
+              <div class="font-display tabular text-xl md:text-2xl" style="font-weight:800; color:var(--verde);" id="stat-valor-economizado">R$ 0,00</div>
+              <div class="text-[11px] text-[var(--ink-soft)] font-medium mt-0.5">economia anunciada</div>
+            </div>
+          </div>
+
+          <!-- Configurações de impressão -->
+          <div class="card card-pad mb-5">
+            <div class="flex items-center gap-2 mb-4">
+              <i data-lucide="settings-2" class="w-4 h-4 text-[var(--ink-soft)]"></i>
+              <h2 class="font-display font-700 text-[15px]" style="font-weight:700;">Configuração de impressão</h2>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div>
+                <label class="field-label">Tipo de mídia</label>
+                <select class="input" id="select-media-type">
+                  <option value="cartaz">Cartaz (página cheia)</option>
+                  <option value="etiqueta">Etiqueta de gôndola (grade)</option>
+                </select>
+              </div>
+              <div id="etiqueta-only-settings" class="hidden">
+                <div>
+                  <label class="field-label">Tamanho da folha de etiquetas</label>
+                  <select class="input" id="select-page-size">
+                    <option value="A3">A3</option>
+                    <option value="A4" selected>A4</option>
+                    <option value="A5">A5</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Orientação da folha</label>
+                  <select class="input" id="select-orientation">
+                    <option value="retrato">Retrato</option>
+                    <option value="paisagem">Paisagem</option>
+                  </select>
+                </div>
+                <div id="etiqueta-grid-config">
+                  <label class="field-label">Grade da folha</label>
+                  <select class="input" id="select-grid-preset">
+                    <option value="3x7">3 colunas × 7 linhas (21/folha)</option>
+                    <option value="4x8">4 colunas × 8 linhas (32/folha)</option>
+                    <option value="custom">Personalizado</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div id="etiqueta-grid-custom" class="grid grid-cols-2 gap-3 mt-3 hidden max-w-xs">
+              <div>
+                <label class="field-label">Colunas</label>
+                <input class="input tabular" id="input-grid-cols" type="number" min="1" max="10" value="3">
+              </div>
+              <div>
+                <label class="field-label">Linhas</label>
+                <input class="input tabular" id="input-grid-rows" type="number" min="1" max="15" value="7">
+              </div>
+            </div>
+
+            <!-- Seletor de tamanho a imprimir (somente modo Cartaz) -->
+            <div id="cartaz-print-group-section" class="mt-1">
+              <label class="field-label">Qual tamanho imprimir agora</label>
+              <div id="print-size-chips" class="flex flex-wrap gap-2"></div>
+              <div id="print-orientation-chips" class="flex flex-wrap gap-2 mt-2 hidden"></div>
+              <p class="text-[11px] text-[var(--ink-faint)] mt-2 flex items-start gap-1"><i data-lucide="info" class="w-3 h-3 mt-0.5 shrink-0"></i> Cada placa tem seu próprio tamanho de folha (definido no Cadastro ou no Editor Visual). Como a impressora precisa de um papel por vez, escolha um tamanho, imprima, troque o papel e escolha o próximo.</p>
+            </div>
+          </div>
+
+          <!-- Fila -->
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-display font-700 text-[15px]" style="font-weight:700;">Produtos na fila</h2>
+            <div class="flex items-center gap-2">
+              <input type="file" id="input-import-backup" accept="application/json" class="hidden">
+              <button id="btn-import-backup" class="btn btn-ghost btn-sm"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar backup</button>
+              <button id="btn-export-backup" class="btn btn-ghost btn-sm"><i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar backup</button>
+              <button id="btn-clear-queue" class="btn btn-danger-ghost btn-sm"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Limpar fila</button>
+            </div>
+          </div>
+
+          <div id="queue-empty-state" class="card card-pad text-center py-16 hidden">
+            <div class="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center mx-auto mb-4"><i data-lucide="inbox" class="w-6 h-6"></i></div>
+            <h3 class="font-display font-700 text-base" style="font-weight:700;">A fila está vazia</h3>
+            <p class="text-sm text-[var(--ink-soft)] mt-1.5 max-w-sm mx-auto">Cadastre um produto ou cole uma lista na aba Cadastro para começar a montar o lote de impressão.</p>
+          </div>
+
+          <div id="queue-list" class="space-y-2.5 mb-6"></div>
+
+          <div id="print-action-bar" class="hidden sticky bottom-4 flex justify-end">
+            <button id="btn-print-queue" class="btn btn-primary !px-6 !py-3.5 text-[15px] shadow-lg">
+              <i data-lucide="printer" class="w-[18px] h-[18px]"></i> Imprimir fila
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ TAB: MODELOS ============ -->
+      <div id="tab-content-modelos" class="tab-panel hidden">
+        <div class="max-w-6xl mx-auto px-5 md:px-8 py-6 md:py-8">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="font-display text-2xl md:text-[26px] tracking-tight" style="font-weight:800;">Biblioteca de modelos</h1>
+              <p class="text-sm text-[var(--ink-soft)] mt-1">Modelos prontos e modelos criados a partir do editor visual.</p>
+            </div>
+          </div>
+          <div id="templates-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </div>
+      </div>
+
+      <!-- ============ TAB: ESTATÍSTICAS ============ -->
+      <div id="tab-content-estatisticas" class="tab-panel hidden">
+        <div class="max-w-6xl mx-auto px-5 md:px-8 py-6 md:py-8">
+          <div class="flex items-center justify-between mb-6">
+            <div>
+              <h1 class="font-display text-2xl md:text-[26px] tracking-tight" style="font-weight:800;">Estatísticas</h1>
+              <p class="text-sm text-[var(--ink-soft)] mt-1">Panorama da fila atual e histórico de impressões.</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+            <div class="card card-pad">
+              <div class="w-8 h-8 rounded-lg bg-[var(--verde-soft)] text-[var(--verde)] flex items-center justify-center mb-2.5"><i data-lucide="piggy-bank" class="w-[17px] h-[17px]"></i></div>
+              <div class="font-display tabular text-xl" style="font-weight:800; color:var(--verde);" id="stat-valor-total-fila">R$ 0,00</div>
+              <div class="text-[11.5px] text-[var(--ink-soft)] font-medium mt-0.5">economizado na fila atual</div>
+            </div>
+            <div class="card card-pad">
+              <div class="w-8 h-8 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center mb-2.5"><i data-lucide="award" class="w-[17px] h-[17px]"></i></div>
+              <div class="font-display text-base leading-tight" style="font-weight:800;" id="stat-produto-mais-impresso">—</div>
+              <div class="text-[11.5px] text-[var(--ink-soft)] font-medium mt-0.5">produto mais impresso</div>
+            </div>
+            <div class="card card-pad">
+              <div class="w-8 h-8 rounded-lg bg-[#E0E7FF] text-[#3730A3] flex items-center justify-center mb-2.5"><i data-lucide="printer" class="w-[17px] h-[17px]"></i></div>
+              <div class="font-display tabular text-xl" style="font-weight:800;" id="stat-total-impressos">0</div>
+              <div class="text-[11.5px] text-[var(--ink-soft)] font-medium mt-0.5">cartazes já impressos</div>
+            </div>
+            <div class="card card-pad">
+              <div class="w-8 h-8 rounded-lg bg-[#FCE7F3] text-[#9D174D] flex items-center justify-center mb-2.5"><i data-lucide="package" class="w-[17px] h-[17px]"></i></div>
+              <div class="font-display tabular text-xl" style="font-weight:800;" id="stat-produtos-cadastrados">0</div>
+              <div class="text-[11.5px] text-[var(--ink-soft)] font-medium mt-0.5">produtos cadastrados</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+            <div class="lg:col-span-2 card card-pad h-fit">
+              <h2 class="font-display font-700 text-[15px] mb-4" style="font-weight:700;">Top 5 mais impressos</h2>
+              <div id="top-produtos-chart" class="space-y-3"></div>
+            </div>
+
+            <div class="lg:col-span-3 card card-pad">
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="font-display font-700 text-[15px]" style="font-weight:700;">Histórico de impressões</h2>
+                <button id="btn-clear-history" class="btn btn-danger-ghost btn-sm"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Limpar histórico</button>
+              </div>
+              <div id="history-empty-state" class="text-center py-12 hidden">
+                <div class="w-12 h-12 rounded-2xl bg-[var(--paper)] text-[var(--ink-faint)] flex items-center justify-center mx-auto mb-3"><i data-lucide="history" class="w-5 h-5"></i></div>
+                <p class="text-sm text-[var(--ink-soft)]">Nenhuma impressão registrada ainda.<br>Assim que você imprimir cartazes, eles aparecem aqui.</p>
+              </div>
+              <div id="history-list" class="space-y-2 max-h-[420px] overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- Mobile bottom tab bar -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-[var(--line)] flex px-1.5 py-1.5 no-print z-40" id="mobile-tabbar">
+      <button class="mobile-tab-btn active" data-tab="cadastro"><i data-lucide="clipboard-list" class="w-[18px] h-[18px]"></i>Cadastro</button>
+      <button class="mobile-tab-btn" data-tab="editor"><i data-lucide="palette" class="w-[18px] h-[18px]"></i>Editor</button>
+      <button class="mobile-tab-btn" data-tab="fila"><i data-lucide="printer" class="w-[18px] h-[18px]"></i>Fila</button>
+      <button class="mobile-tab-btn" data-tab="modelos"><i data-lucide="layout-template" class="w-[18px] h-[18px]"></i>Modelos</button>
+      <button class="mobile-tab-btn" data-tab="estatisticas"><i data-lucide="bar-chart-3" class="w-[18px] h-[18px]"></i>Stats</button>
+    </nav>
+
+  </div>
+</div>
+
+  <!-- ============ MODAIS ============ -->
+  <div id="modal-batch-import" class="modal-backdrop hidden no-print">
+    <div class="modal-box card-pad" style="max-width:38rem;">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-lg bg-[var(--accent-soft)] flex items-center justify-center text-[var(--accent-dark)]"><i data-lucide="clipboard-paste" class="w-[18px] h-[18px]"></i></div>
+          <div>
+            <h3 class="font-display text-[15px]" style="font-weight:700;">Importação em lote</h3>
+            <p class="text-xs text-[var(--ink-soft)]">Cole linhas copiadas do Excel ou Bloco de Notas</p>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-icon btn-sm" data-close-modal="modal-batch-import"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="bg-[var(--paper)] border border-[var(--line)] rounded-xl px-3.5 py-2.5 mb-3 text-[11.5px] text-[var(--ink-soft)] leading-relaxed">
+        <span class="font-semibold text-[var(--ink)]">Formato de cada linha:</span>
+        <code class="block mt-1 text-[11px]" style="font-family:'SF Mono',Consolas,Menlo,monospace;">Nome do Produto; Embalagem; Preço De; Preço Por; Validade; Cópias</code>
+        <span class="block mt-1">Preço de e validade podem ficar em branco. Use vírgula para casas decimais.</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="field-label">Tamanho da folha (para este lote)</label>
+          <select class="input" id="input-batch-pageSize">
+            <option value="A3">A3</option>
+            <option value="A4" selected>A4</option>
+            <option value="A5">A5</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Orientação (para este lote)</label>
+          <select class="input" id="input-batch-orientation">
+            <option value="retrato" selected>Retrato</option>
+            <option value="paisagem">Paisagem</option>
+          </select>
+        </div>
+      </div>
+
+      <textarea id="textarea-batch-import" class="input" rows="7" style="font-family:'SF Mono',Consolas,Menlo,monospace; font-size:12.5px; resize:vertical;" placeholder="Tomate Salada; kg; 7,99; 5,99; 20/07/2026; 3
+Banana Prata; kg; ; 4,49; ; 5
+Alface Crespa; unidade; 3,50; 2,99; 18/07/2026; 10"></textarea>
+
+      <div class="flex items-center justify-between mt-3">
+        <button id="btn-clear-batch" type="button" class="btn btn-ghost btn-sm">
+          <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Limpar texto
+        </button>
+        <button id="btn-process-batch" type="button" class="btn btn-dark">
+          <i data-lucide="upload" class="w-4 h-4"></i> Processar e importar
+        </button>
+      </div>
+
+      <p class="text-[11px] text-[var(--ink-faint)] mt-2">Precisa de tamanhos diferentes no mesmo lote? Importe e depois ajuste o tamanho de cada item direto na Fila de Impressão.</p>
+
+      <div id="batch-import-result" class="mt-4 hidden"></div>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="modal-backdrop hidden no-print">
+    <div class="modal-box card-pad">
+      <div class="flex items-start gap-3 mb-1">
+        <div class="w-10 h-10 rounded-xl bg-[var(--danger-soft)] text-[var(--danger)] flex items-center justify-center shrink-0"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
+        <div class="pt-1.5">
+          <h3 class="font-display font-700 text-[15px]" style="font-weight:700;" id="modal-confirm-title">Confirmar ação</h3>
+          <p class="text-sm text-[var(--ink-soft)] mt-1" id="modal-confirm-message"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="btn-modal-confirm-no" class="btn btn-ghost">Cancelar</button>
+        <button id="btn-modal-confirm-yes" class="btn" style="background:var(--danger); color:#fff;">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-qrcode" class="modal-backdrop hidden no-print">
+    <div class="modal-box card-pad">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center"><i data-lucide="qr-code" class="w-[18px] h-[18px]"></i></div>
+        <h3 class="font-display font-700 text-[15px]" style="font-weight:700;">Adicionar QR Code</h3>
+      </div>
+      <label class="field-label">Link ou texto a codificar</label>
+      <input class="input" id="input-qrcode-content" type="text" placeholder="https://minhaloja.com.br/regulamento">
+      <div class="flex justify-end gap-2 mt-5">
+        <button class="btn btn-ghost" data-close-modal="modal-qrcode">Cancelar</button>
+        <button id="btn-qrcode-confirm" class="btn btn-primary">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-barcode" class="modal-backdrop hidden no-print">
+    <div class="modal-box card-pad">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center"><i data-lucide="barcode" class="w-[18px] h-[18px]"></i></div>
+        <h3 class="font-display font-700 text-[15px]" style="font-weight:700;">Adicionar código de barras</h3>
+      </div>
+      <label class="field-label">Código</label>
+      <input class="input mb-3" id="input-barcode-content" type="text" placeholder="7891000100103">
+      <label class="field-label">Formato</label>
+      <select class="input" id="select-barcode-format">
+        <option value="CODE128">CODE128 (qualquer texto)</option>
+        <option value="EAN13">EAN-13 (13 dígitos)</option>
+      </select>
+      <div class="flex justify-end gap-2 mt-5">
+        <button class="btn btn-ghost" data-close-modal="modal-barcode">Cancelar</button>
+        <button id="btn-barcode-confirm" class="btn btn-primary">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-save-template" class="modal-backdrop hidden no-print">
+    <div class="modal-box card-pad">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-9 h-9 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-dark)] flex items-center justify-center"><i data-lucide="save" class="w-[18px] h-[18px]"></i></div>
+        <h3 class="font-display font-700 text-[15px]" style="font-weight:700;">Salvar como modelo</h3>
+      </div>
+      <label class="field-label">Nome do modelo</label>
+      <input class="input" id="input-template-name" type="text" placeholder="Ex: Promoção de fim de semana">
+      <div class="flex justify-end gap-2 mt-5">
+        <button class="btn btn-ghost" data-close-modal="modal-save-template">Cancelar</button>
+        <button id="btn-save-template-confirm" class="btn btn-primary">Salvar modelo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ TOASTS ============ -->
+  <div id="toast-container" class="no-print"></div>
+
+  <!-- ============ ÁREA DE IMPRESSÃO (fora da tela, usada só no print) ============ -->
+  <div id="print-area"></div>
+
+
+<script>
+'use strict';
+
+/* ======================================================================
+   MÓDULO: UTILS
+   ====================================================================== */
+const Utils = (() => {
+  function uid(prefix) {
+    return (prefix || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+  }
+  function deepClone(obj) {
+    return obj == null ? obj : JSON.parse(JSON.stringify(obj));
+  }
+  function clamp(v, min, max) {
+    return Math.min(Math.max(v, min), max);
+  }
+  function formatBRL(value) {
+    const n = Number(value);
+    if (!isFinite(n)) n = 0;
+    return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+  function parseBRLNumber(str) {
+    if (str == null) return null;
+    let s = String(str).trim();
+    if (s === '') return null;
+    s = s.replace(/R\$\s?/gi, '').trim();
+    if (s.includes('.') && s.includes(',')) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if (s.includes(',')) {
+      s = s.replace(',', '.');
+    }
+    const n = parseFloat(s);
+    return isFinite(n) ? n : null;
+  }
+  function isoToBR(isoStr) {
+    if (!isoStr) return '';
+    const parts = String(isoStr).split('-');
+    if (parts.length !== 3) return isoStr;
+    const [y, m, d] = parts;
+    return `${d}/${m}/${y}`;
+  }
+  function dateStamp() {
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
+  }
+  function formatDateTimeBR(isoStr) {
+    const d = new Date(isoStr);
+    if (isNaN(d.getTime())) return '';
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function debounce(fn, wait) {
+    let t;
+    return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+  }
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  return { uid, deepClone, clamp, formatBRL, parseBRLNumber, isoToBR, dateStamp, formatDateTimeBR, debounce, escapeHtml };
+})();
+
+/* ======================================================================
+   MÓDULO: TOASTS (feedback rápido)
+   ====================================================================== */
+const Toasts = (() => {
+  function show(message, type) {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const div = document.createElement('div');
+    div.className = 'toast ' + (type === 'success' ? 'success' : type === 'error' ? 'error' : '');
+    const iconName = type === 'success' ? 'check-circle' : type === 'error' ? 'alert-circle' : 'info';
+    div.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 toast-icon"></i><span>${Utils.escapeHtml(message)}</span>`;
+    container.appendChild(div);
+    if (window.lucide) lucide.createIcons();
+    setTimeout(() => {
+      div.style.transition = 'opacity .25s ease, transform .25s ease';
+      div.style.opacity = '0';
+      div.style.transform = 'translateY(6px)';
+      setTimeout(() => div.remove(), 260);
+    }, 3400);
+  }
+  return { show };
+})();
+
+/* ======================================================================
+   MÓDULO: TEMPLATES (biblioteca de modelos prontos)
+   ====================================================================== */
+const Templates = (() => {
+  function el(type, dataField, x, y, w, h, zIndex, style, content) {
+    return {
+      id: Utils.uid('el'),
+      type,
+      dataField: dataField || null,
+      x, y, width: w, height: h,
+      zIndex: zIndex || 1,
+      visible: true,
+      content: content || '',
+      style: Object.assign({
+        fontSize: 5, fontFamily: 'ui', fontWeight: '600', color: '#1C1917',
+        textAlign: 'center', prefixText: '', strike: false,
+        centsScale: 0.46, prefixScale: 0.34,
+        backgroundColor: null, borderRadius: 0,
+        barcodeFormat: 'CODE128'
+      }, style || {})
+    };
+  }
+
+  function getPresetDefs() {
+    return [
+      {
+        id: 'tpl_tradicional',
+        name: 'Tradicional Amarelo/Vermelho',
+        isPreset: true,
+        background: '#FFD400',
+        elements: [
+          el('desconto', 'desconto', 67, 4, 29, 14, 6, { fontSize: 4, fontFamily: 'tag', fontWeight: '800', color: '#FFFFFF', textAlign: 'center', backgroundColor: '#B91C1C', borderRadius: 999 }),
+          el('nome', 'nome', 5, 8, 90, 16, 2, { fontSize: 7.2, fontFamily: 'tag', fontWeight: '800', color: '#7F1D1D', textAlign: 'center' }),
+          el('embalagem', 'embalagem', 5, 24, 90, 6, 2, { fontSize: 3.4, fontFamily: 'ui', fontWeight: '600', color: '#57534E', textAlign: 'center' }),
+          el('precoDe', 'precoDe', 5, 32, 90, 7, 2, { fontSize: 4, fontFamily: 'ui', fontWeight: '600', color: '#57534E', textAlign: 'center', prefixText: 'De R$ ', strike: true }),
+          el('precoPor', 'precoPor', 5, 41, 90, 40, 3, { fontSize: 25, fontFamily: 'tag', fontWeight: '900', color: '#B91C1C', textAlign: 'center', prefixText: 'R$' }),
+          el('validade', 'validade', 5, 90, 90, 6, 2, { fontSize: 3, fontFamily: 'ui', fontWeight: '600', color: '#57534E', textAlign: 'center', prefixText: 'Válido até ' }),
+        ]
+      },
+      {
+        id: 'tpl_minimalista',
+        name: 'Minimalista/Moderno',
+        isPreset: true,
+        background: '#FFFFFF',
+        elements: [
+          el('nome', 'nome', 8, 10, 84, 14, 2, { fontSize: 6, fontFamily: 'display', fontWeight: '700', color: '#18181B', textAlign: 'left' }),
+          el('embalagem', 'embalagem', 8, 24, 84, 5, 2, { fontSize: 2.9, fontFamily: 'ui', fontWeight: '500', color: '#71717A', textAlign: 'left' }),
+          el('precoDe', 'precoDe', 8, 47, 84, 6, 2, { fontSize: 3.2, fontFamily: 'ui', fontWeight: '500', color: '#A1A1AA', textAlign: 'left', prefixText: 'De R$ ', strike: true }),
+          el('precoPor', 'precoPor', 8, 55, 84, 32, 3, { fontSize: 20, fontFamily: 'display', fontWeight: '800', color: '#18181B', textAlign: 'left', prefixText: 'R$' }),
+          el('validade', 'validade', 8, 90, 84, 6, 2, { fontSize: 2.6, fontFamily: 'ui', fontWeight: '500', color: '#A1A1AA', textAlign: 'left', prefixText: 'Válido até ' }),
+        ]
+      },
+      {
+        id: 'tpl_hortifruti',
+        name: 'Temático Hortifrúti/Verde',
+        isPreset: true,
+        background: 'linear-gradient(180deg, #15803D 0%, #15803D 30%, #FFFFFF 30%, #FFFFFF 100%)',
+        elements: [
+          el('freetext', null, 5, 2, 90, 4, 2, { fontSize: 3, fontFamily: 'ui', fontWeight: '600', color: '#FFFFFF', textAlign: 'center' }, '🍎 🍋 🥦'),
+          el('nome', 'nome', 5, 7, 90, 15, 2, { fontSize: 6.3, fontFamily: 'tag', fontWeight: '800', color: '#FFFFFF', textAlign: 'center' }),
+          el('embalagem', 'embalagem', 5, 23, 90, 5, 2, { fontSize: 3, fontFamily: 'ui', fontWeight: '600', color: '#DCFCE7', textAlign: 'center' }),
+          el('precoDe', 'precoDe', 5, 35, 90, 7, 2, { fontSize: 4, fontFamily: 'ui', fontWeight: '600', color: '#6B7280', textAlign: 'center', prefixText: 'De R$ ', strike: true }),
+          el('precoPor', 'precoPor', 5, 44, 90, 38, 3, { fontSize: 24, fontFamily: 'tag', fontWeight: '900', color: '#15803D', textAlign: 'center', prefixText: 'R$' }),
+          el('validade', 'validade', 5, 90, 90, 6, 2, { fontSize: 3, fontFamily: 'ui', fontWeight: '600', color: '#6B7280', textAlign: 'center', prefixText: 'Fresquinho até ' }),
+        ]
+      }
+    ];
+  }
+
+  function cloneElementsWithNewIds(elements) {
+    return Utils.deepClone(elements).map(e => Object.assign(e, { id: Utils.uid('el') }));
+  }
+
+  return { getPresetDefs, cloneElementsWithNewIds };
+})();
+
+/* ======================================================================
+   MÓDULO: STATE (fonte única de verdade + persistência)
+   ====================================================================== */
+const AppState = (() => {
+  const STORAGE_KEY = 'cartazpro_state_v1';
+
+  let state = {
+    products: [],
+    templates: [],
+    history: [],
+    settings: {
+      mediaType: 'cartaz',
+      pageSize: 'A4',
+      orientation: 'retrato',
+      gridPreset: '3x7',
+      gridRows: 7,
+      gridCols: 3,
+      defaultTemplateId: 'tpl_tradicional',
+    }
+  };
+
+  const ui = {
+    activeTab: 'cadastro',
+    selectedProductId: null,
+    selectedElementId: null,
+    selectedPrintSize: null,
+    selectedPrintOrientation: null,
+    cadastroDraft: null,
+    cadastroSelectedElementId: null,
+  };
+
+  const PAGE_SIZES_MM = {
+    A3: { w: 297, h: 420 },
+    A4: { w: 210, h: 297 },
+    A5: { w: 148, h: 210 },
+  };
+
+  function ensurePresets() {
+    const presetDefs = Templates.getPresetDefs();
+    presetDefs.forEach(p => {
+      if (!state.templates.find(t => t.id === p.id)) {
+        state.templates.push(p);
+      }
+    });
+  }
+
+  function migrateProducts() {
+    state.products.forEach(p => {
+      if (!p.pageSize) p.pageSize = state.settings.pageSize || 'A4';
+      if (!p.orientation) p.orientation = state.settings.orientation || 'retrato';
+    });
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state.products = Array.isArray(parsed.products) ? parsed.products : [];
+        state.templates = Array.isArray(parsed.templates) ? parsed.templates : [];
+        state.history = Array.isArray(parsed.history) ? parsed.history : [];
+        state.settings = Object.assign({}, state.settings, parsed.settings || {});
+      }
+    } catch (e) {
+      console.error('Erro ao carregar dados salvos', e);
+    }
+    ensurePresets();
+    migrateProducts();
+    if (state.history.length > 300) state.history = state.history.slice(0, 300);
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.error('Erro ao salvar', e);
+      Toasts.show('Não foi possível salvar. O armazenamento local do navegador pode estar cheio.', 'error');
+    }
+  }
+
+  function replaceAll(newData) {
+    state.products = Array.isArray(newData.products) ? newData.products : [];
+    state.templates = Array.isArray(newData.templates) && newData.templates.length ? newData.templates : [];
+    state.history = Array.isArray(newData.history) ? newData.history : [];
+    state.settings = Object.assign({}, state.settings, newData.settings || {});
+    ensurePresets();
+    migrateProducts();
+    save();
+  }
+
+  return {
+    get: () => state,
+    ui,
+    PAGE_SIZES_MM,
+    load, save, ensurePresets, replaceAll,
+    STORAGE_KEY,
+  };
+})();
+
+/* ======================================================================
+   MÓDULO: CANVAS ENGINE
+   Renderização de elementos (usada pelo editor E pela impressão) +
+   interatividade de arrastar/redimensionar/snap + operações de camadas.
+   ====================================================================== */
+const CanvasEngine = (() => {
+  const FONT_MAP = {
+    display: "'Archivo', sans-serif",
+    tag: "'Poppins', sans-serif",
+    ui: "'IBM Plex Sans', sans-serif",
+    oswald: "'Oswald', sans-serif",
+    playfair: "'Playfair Display', serif",
+    bebas: "'Bebas Neue', sans-serif",
+    caveat: "'Caveat', cursive",
+    slab: "'Roboto Slab', serif",
+  };
+  const FONT_LABELS = {
+    display: 'Archivo — moderna',
+    tag: 'Poppins — arredondada',
+    ui: 'IBM Plex Sans — clean',
+    oswald: 'Oswald — condensada',
+    playfair: 'Playfair Display — elegante',
+    bebas: 'Bebas Neue — impacto',
+    caveat: 'Caveat — feita à mão',
+    slab: 'Roboto Slab — robusta',
+  };
+  const SNAP_THRESHOLD = 1.6;
+
+  function numBR(value) {
+    const n = Number(value);
+    if (!isFinite(n)) return '0,00';
+    return n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function getFieldValue(product, dataField) {
+    if (!product) return '';
+    switch (dataField) {
+      case 'nome': return product.nome || '';
+      case 'embalagem': return product.embalagem || '';
+      case 'precoPor': return product.precoPor;
+      case 'precoDe': return product.precoDe;
+      case 'validade': return product.validade || '';
+      case 'desconto': {
+        const de = Number(product.precoDe), por = Number(product.precoPor);
+        if (de && por && de > por) {
+          const pct = Math.round((1 - por / de) * 100);
+          return pct > 0 ? `-${pct}%` : '';
+        }
+        return '';
+      }
+      default: return '';
+    }
+  }
+
+  function hasValidDesconto(product) {
+    const de = Number(product && product.precoDe), por = Number(product && product.precoPor);
+    return !!(de && por && de > por);
+  }
+
+  function shouldAutoHide(elData, product) {
+    if ((elData.type === 'precoDe' || elData.type === 'desconto') && !hasValidDesconto(product)) return true;
+    return false;
+  }
+
+  function buildTextInner(elData, product) {
+    const st = elData.style || {};
+    if (!elData.dataField) return elData.content || '';
+    if (elData.type === 'precoDe') {
+      const raw = getFieldValue(product, 'precoDe');
+      return (st.prefixText || '') + numBR(raw);
+    }
+    if (elData.type === 'validade') {
+      const raw = getFieldValue(product, 'validade');
+      return raw ? (st.prefixText || '') + raw : '';
+    }
+    const raw = getFieldValue(product, elData.dataField);
+    return (st.prefixText || '') + (raw != null ? raw : '');
+  }
+
+  function getElementLabel(elData) {
+    const labels = { nome: 'Nome do produto', embalagem: 'Embalagem', precoPor: 'Preço', precoDe: 'Preço "de"', validade: 'Validade', desconto: 'Selo de desconto', freetext: 'Texto livre', image: 'Imagem', qrcode: 'QR Code', barcode: 'Código de barras' };
+    return labels[elData.type] || elData.type;
+  }
+  function getElementIcon(elData) {
+    const icons = { nome: 'type', embalagem: 'package', precoPor: 'tag', precoDe: 'tag', validade: 'calendar', desconto: 'percent', freetext: 'case-sensitive', image: 'image', qrcode: 'qr-code', barcode: 'barcode' };
+    return icons[elData.type] || 'square';
+  }
+
+  function renderElement(elData, product, containerWidthPx) {
+    const wrap = document.createElement('div');
+    wrap.className = 'canvas-el';
+    wrap.dataset.elId = elData.id;
+    wrap.style.left = elData.x + '%';
+    wrap.style.top = elData.y + '%';
+    wrap.style.width = elData.width + '%';
+    wrap.style.height = elData.height + '%';
+    wrap.style.zIndex = elData.zIndex;
+
+    if (elData.visible === false || shouldAutoHide(elData, product)) wrap.classList.add('hidden-el');
+
+    const content = document.createElement('div');
+    content.className = 'canvas-el-content';
+    const st = elData.style || {};
+    const fontPx = Math.max(6, (Number(st.fontSize) || 4) / 100 * containerWidthPx);
+    const alignMap = { left: 'flex-start', center: 'center', right: 'flex-end' };
+
+    content.style.alignItems = 'center';
+    content.style.justifyContent = alignMap[st.textAlign] || 'center';
+    content.style.textAlign = st.textAlign || 'center';
+    content.style.fontFamily = FONT_MAP[st.fontFamily] || FONT_MAP.ui;
+    content.style.color = st.color || '#1C1917';
+    content.style.fontWeight = st.fontWeight || '600';
+    content.style.lineHeight = '1.08';
+    if (st.backgroundColor) {
+      content.style.background = st.backgroundColor;
+      content.style.borderRadius = (st.borderRadius || 0) + 'px';
+    }
+
+    if (elData.type === 'precoPor') {
+      const value = Number(getFieldValue(product, 'precoPor')) || 0;
+      const [intPart, centPart] = value.toFixed(2).split('.');
+      const prefix = st.prefixText != null ? st.prefixText : 'R$';
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.alignItems = 'flex-end';
+      row.style.justifyContent = content.style.justifyContent;
+      row.style.width = '100%';
+      row.style.lineHeight = '0.85';
+      row.style.color = st.color || '#1C1917';
+      row.innerHTML =
+        (prefix ? `<span style="font-size:${(fontPx * (st.prefixScale || 0.34)).toFixed(1)}px;font-weight:800;margin-right:${(fontPx*0.07).toFixed(1)}px;align-self:flex-start;margin-top:${(fontPx*0.12).toFixed(1)}px;">${Utils.escapeHtml(prefix)}</span>` : '') +
+        `<span style="font-size:${fontPx.toFixed(1)}px;font-weight:${st.fontWeight || '900'};">${intPart}</span>` +
+        `<span style="font-size:${(fontPx * (st.centsScale || 0.46)).toFixed(1)}px;font-weight:800;align-self:flex-start;margin-top:${(fontPx*0.09).toFixed(1)}px;margin-left:${(fontPx*0.05).toFixed(1)}px;">,${centPart}</span>`;
+      content.appendChild(row);
+    } else if (elData.type === 'image') {
+      const img = document.createElement('img');
+      img.src = elData.content || '';
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = 'contain';
+      img.draggable = false;
+      content.appendChild(img);
+    } else if (elData.type === 'qrcode') {
+      const size = Math.max(20, Math.round(containerWidthPx * (elData.width / 100)));
+      const qrHolder = document.createElement('div');
+      qrHolder.style.width = size + 'px';
+      qrHolder.style.height = size + 'px';
+      content.appendChild(qrHolder);
+      content.style.alignItems = 'center';
+      content.style.justifyContent = 'center';
+      try {
+        if (window.QRCode) new QRCode(qrHolder, { text: elData.content || 'https://', width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+      } catch (e) { qrHolder.innerHTML = '<span style="font-size:9px;color:#B91C1C;">QR inválido</span>'; }
+    } else if (elData.type === 'barcode') {
+      content.style.alignItems = 'center';
+      content.style.justifyContent = 'center';
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      content.appendChild(svg);
+      try {
+        if (window.JsBarcode) {
+          JsBarcode(svg, elData.content || '0000000000000', {
+            format: st.barcodeFormat || 'CODE128',
+            displayValue: true, height: 40, margin: 0,
+            fontSize: Math.max(8, Math.round(fontPx * 0.55)), width: 2,
+          });
+          // Sem viewBox, forçar width/height via CSS recortaria o desenho em vez de escalá-lo.
+          const bw = svg.getAttribute('width'), bh = svg.getAttribute('height');
+          if (bw && bh) svg.setAttribute('viewBox', `0 0 ${bw} ${bh}`);
+          svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+          svg.style.width = '100%';
+          svg.style.height = '100%';
+        }
+      } catch (e) { content.innerHTML = '<span style="font-size:9px;color:#B91C1C;">Código inválido para o formato</span>'; }
+    } else {
+      const span = document.createElement('span');
+      span.style.fontSize = fontPx.toFixed(1) + 'px';
+      span.style.whiteSpace = 'pre-wrap';
+      span.style.width = '100%';
+      if (st.strike) span.style.textDecoration = 'line-through';
+      span.textContent = buildTextInner(elData, product);
+      content.appendChild(span);
+    }
+
+    wrap.appendChild(content);
+    return wrap;
+  }
+
+  function renderInto(containerEl, elements, product) {
+    containerEl.innerHTML = '';
+    const widthPx = containerEl.getBoundingClientRect().width || containerEl.offsetWidth || 300;
+    const sorted = [...elements].sort((a, b) => a.zIndex - b.zIndex);
+    sorted.forEach(elData => containerEl.appendChild(renderElement(elData, product, widthPx)));
+  }
+
+  /* ---------- interatividade (somente editor) ---------- */
+  function setupGuides(canvasPageEl) {
+    const wrapper = canvasPageEl.parentElement;
+    const guideV = wrapper ? wrapper.querySelector('.guide-v') : null;
+    const guideH = wrapper ? wrapper.querySelector('.guide-h') : null;
+    if (guideV) {
+      guideV.style.left = (canvasPageEl.offsetLeft + canvasPageEl.offsetWidth / 2) + 'px';
+      guideV.style.top = canvasPageEl.offsetTop + 'px';
+      guideV.style.height = canvasPageEl.offsetHeight + 'px';
+    }
+    if (guideH) {
+      guideH.style.top = (canvasPageEl.offsetTop + canvasPageEl.offsetHeight / 2) + 'px';
+      guideH.style.left = canvasPageEl.offsetLeft + 'px';
+      guideH.style.width = canvasPageEl.offsetWidth + 'px';
+    }
+    return { guideV, guideH };
+  }
+  function toggleGuideEl(el, show) {
+    if (el) el.style.display = show ? 'block' : 'none';
+  }
+
+  function startDrag(e, wrap, elData, containerEl, onChange) {
+    e.preventDefault();
+    const rect = containerEl.getBoundingClientRect();
+    const startClientX = e.clientX, startClientY = e.clientY;
+    const startX = elData.x, startY = elData.y;
+    const { guideV, guideH } = setupGuides(containerEl);
+    let moved = false;
+
+    function onMove(ev) {
+      moved = true;
+      const dxPct = (ev.clientX - startClientX) / rect.width * 100;
+      const dyPct = (ev.clientY - startClientY) / rect.height * 100;
+      let newX = startX + dxPct, newY = startY + dyPct;
+      const centerX = newX + elData.width / 2, centerY = newY + elData.height / 2;
+      let snapV = Math.abs(centerX - 50) < SNAP_THRESHOLD;
+      let snapH = Math.abs(centerY - 50) < SNAP_THRESHOLD;
+      if (snapV) newX = 50 - elData.width / 2;
+      if (snapH) newY = 50 - elData.height / 2;
+      newX = Utils.clamp(newX, -10, 100 - elData.width + 10);
+      newY = Utils.clamp(newY, -10, 100 - elData.height + 10);
+      elData.x = Math.round(newX * 100) / 100;
+      elData.y = Math.round(newY * 100) / 100;
+      wrap.style.left = elData.x + '%';
+      wrap.style.top = elData.y + '%';
+      toggleGuideEl(guideV, snapV);
+      toggleGuideEl(guideH, snapH);
+    }
+    function onUp() {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      toggleGuideEl(guideV, false);
+      toggleGuideEl(guideH, false);
+      if (moved) onChange();
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+  }
+
+  function startResize(e, wrap, elData, containerEl, onChange) {
+    e.preventDefault();
+    const rect = containerEl.getBoundingClientRect();
+    const startClientX = e.clientX, startClientY = e.clientY;
+    const startW = elData.width, startH = elData.height;
+
+    function onMove(ev) {
+      const dwPct = (ev.clientX - startClientX) / rect.width * 100;
+      const dhPct = (ev.clientY - startClientY) / rect.height * 100;
+      elData.width = Utils.clamp(Math.round((startW + dwPct) * 100) / 100, 4, 100 - elData.x);
+      elData.height = Utils.clamp(Math.round((startH + dhPct) * 100) / 100, 3, 100 - elData.y);
+      wrap.style.width = elData.width + '%';
+      wrap.style.height = elData.height + '%';
+    }
+    function onUp() {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      onChange();
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+  }
+
+  function makeInteractive(containerEl, product, callbacks) {
+    containerEl.querySelectorAll('.canvas-el').forEach(wrap => {
+      const elId = wrap.dataset.elId;
+      const elData = product.elements.find(e => e.id === elId);
+      if (!elData) return;
+      if (elData.id === callbacks.selectedId) wrap.classList.add('selected');
+
+      const handle = document.createElement('div');
+      handle.className = 'resize-handle';
+      wrap.appendChild(handle);
+
+      wrap.addEventListener('pointerdown', (e) => {
+        if (e.target === handle) return;
+        callbacks.onSelect(elData.id);
+        startDrag(e, wrap, elData, containerEl, callbacks.onChange);
+      });
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        callbacks.onSelect(elData.id);
+        startResize(e, wrap, elData, containerEl, callbacks.onChange);
+      });
+    });
+  }
+
+  /* ---------- operações de camadas ---------- */
+  function bringToFront(product, elId) {
+    const maxZ = Math.max(0, ...product.elements.map(e => e.zIndex));
+    const t = product.elements.find(e => e.id === elId);
+    if (t) t.zIndex = maxZ + 1;
+  }
+  function sendToBack(product, elId) {
+    const minZ = Math.min(0, ...product.elements.map(e => e.zIndex));
+    const t = product.elements.find(e => e.id === elId);
+    if (t) t.zIndex = minZ - 1;
+  }
+  function toggleVisibility(product, elId) {
+    const t = product.elements.find(e => e.id === elId);
+    if (t) t.visible = (t.visible === false);
+  }
+  function deleteElement(product, elId) {
+    product.elements = product.elements.filter(e => e.id !== elId);
+  }
+  function duplicateElement(product, elId) {
+    const t = product.elements.find(e => e.id === elId);
+    if (!t) return null;
+    const copy = Utils.deepClone(t);
+    copy.id = Utils.uid('el');
+    copy.x = Utils.clamp(copy.x + 3, 0, 100 - copy.width);
+    copy.y = Utils.clamp(copy.y + 3, 0, 100 - copy.height);
+    copy.zIndex = Math.max(0, ...product.elements.map(e => e.zIndex)) + 1;
+    product.elements.push(copy);
+    return copy;
+  }
+
+  return {
+    FONT_MAP, FONT_LABELS, renderInto, renderElement, makeInteractive,
+    getElementLabel, getElementIcon, hasValidDesconto,
+    bringToFront, sendToBack, toggleVisibility, deleteElement, duplicateElement,
+  };
+})();
+
+/* ======================================================================
+   MÓDULO: QUEUE MANAGER
+   CRUD de produtos, importação em lote, estatísticas e histórico.
+   ====================================================================== */
+const QueueManager = (() => {
+  function defaultTemplateId() {
+    const templates = AppState.get().templates;
+    const chosen = AppState.get().settings.defaultTemplateId;
+    if (chosen && templates.find(t => t.id === chosen)) return chosen;
+    return templates.length ? templates[0].id : null;
+  }
+  function setDefaultTemplate(templateId) {
+    AppState.get().settings.defaultTemplateId = templateId;
+    AppState.save();
+  }
+  function getTemplate(id) {
+    return AppState.get().templates.find(t => t.id === id);
+  }
+  function buildElementsForTemplate(templateId) {
+    const tpl = getTemplate(templateId);
+    return tpl ? Templates.cloneElementsWithNewIds(tpl.elements) : [];
+  }
+
+  function createProduct(data) {
+    const templateId = data.templateId || defaultTemplateId();
+    const defaults = AppState.get().settings;
+    return {
+      id: Utils.uid('prod'),
+      nome: (data.nome || '').trim(),
+      embalagem: (data.embalagem || '').trim(),
+      precoDe: (data.precoDe != null && isFinite(data.precoDe)) ? data.precoDe : null,
+      precoPor: isFinite(data.precoPor) ? data.precoPor : 0,
+      validade: (data.validade || '').trim(),
+      copias: (data.copias && data.copias > 0) ? Math.round(data.copias) : 1,
+      templateId,
+      pageSize: data.pageSize || defaults.pageSize || 'A4',
+      orientation: data.orientation || defaults.orientation || 'retrato',
+      elements: (data.elements && data.elements.length) ? Templates.cloneElementsWithNewIds(data.elements) : buildElementsForTemplate(templateId),
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  function addProduct(data) {
+    const p = createProduct(data);
+    AppState.get().products.push(p);
+    AppState.save();
+    return p;
+  }
+  function removeProduct(id) {
+    const state = AppState.get();
+    state.products = state.products.filter(p => p.id !== id);
+    AppState.save();
+  }
+  function updateProduct(id, patch) {
+    const p = getProduct(id);
+    if (p) Object.assign(p, patch);
+    AppState.save();
+    return p;
+  }
+  function getProduct(id) {
+    return AppState.get().products.find(p => p.id === id);
+  }
+  function duplicateProduct(id) {
+    const p = getProduct(id);
+    if (!p) return null;
+    const copy = Utils.deepClone(p);
+    copy.id = Utils.uid('prod');
+    copy.elements = copy.elements.map(e => Object.assign({}, e, { id: Utils.uid('el') }));
+    copy.createdAt = new Date().toISOString();
+    AppState.get().products.push(copy);
+    AppState.save();
+    return copy;
+  }
+  function applyTemplateToProduct(product, templateId) {
+    product.templateId = templateId;
+    product.elements = buildElementsForTemplate(templateId);
+  }
+  function clearQueue() {
+    AppState.get().products = [];
+    AppState.save();
+  }
+
+  /* ---------- Importação em lote ---------- */
+  function looksLikeHeader(cols) {
+    const joined = cols.join(' ').toLowerCase();
+    return /(nome.*produto|preco.*por|preço.*por)/i.test(joined) && Utils.parseBRLNumber(cols[3]) == null;
+  }
+  function parseBatchText(text) {
+    const lines = (text || '').split(/\r?\n/).map(l => l.trim()).filter(l => l.length);
+    const success = [], errors = [];
+    lines.forEach((line, idx) => {
+      const cols = line.split(';').map(c => c.trim());
+      if (idx === 0 && looksLikeHeader(cols)) return;
+      const [nomeRaw, embalagemRaw, precoDeRaw, precoPorRaw, validadeRaw, copiasRaw] = cols;
+      const nome = (nomeRaw || '').trim();
+      const precoPor = Utils.parseBRLNumber(precoPorRaw);
+      if (!nome || precoPor == null) {
+        errors.push({ line: idx + 1, raw: line, reason: !nome ? 'nome do produto vazio' : 'preço por inválido ou vazio' });
+        return;
+      }
+      const precoDe = Utils.parseBRLNumber(precoDeRaw);
+      const copias = parseInt(copiasRaw, 10);
+      success.push({
+        nome, embalagem: (embalagemRaw || '').trim(),
+        precoDe: precoDe, precoPor: precoPor,
+        validade: (validadeRaw || '').trim(),
+        copias: (isFinite(copias) && copias > 0) ? copias : 1,
+      });
+    });
+    return { success, errors };
+  }
+  function importBatch(text, defaults) {
+    const { success, errors } = parseBatchText(text);
+    success.forEach(data => addProduct(Object.assign({}, data, {
+      pageSize: (defaults && defaults.pageSize) || undefined,
+      orientation: (defaults && defaults.orientation) || undefined,
+    })));
+    return { imported: success.length, errors };
+  }
+
+  /* ---------- Estatísticas & histórico ---------- */
+  function getQueueStats() {
+    const products = AppState.get().products;
+    const totalProdutos = products.length;
+    const totalCopias = products.reduce((s, p) => s + (p.copias || 0), 0);
+    const valorEconomizado = products.reduce((s, p) => {
+      if (CanvasEngine.hasValidDesconto(p)) return s + (p.precoDe - p.precoPor) * (p.copias || 1);
+      return s;
+    }, 0);
+    return { totalProdutos, totalCopias, valorEconomizado };
+  }
+
+  function registerPrint(productsToRegister) {
+    const state = AppState.get();
+    const now = new Date().toISOString();
+    const list = productsToRegister || state.products;
+    list.forEach(p => {
+      const tpl = getTemplate(p.templateId);
+      state.history.unshift({
+        id: Utils.uid('hist'),
+        productId: p.id,
+        nome: p.nome, embalagem: p.embalagem,
+        precoDe: p.precoDe, precoPor: p.precoPor, validade: p.validade,
+        templateId: p.templateId, templateName: tpl ? tpl.name : '',
+        elementsSnapshot: Utils.deepClone(p.elements),
+        copiasImpressas: p.copias || 1,
+        mediaType: state.settings.mediaType,
+        pageSize: p.pageSize || state.settings.pageSize,
+        orientation: p.orientation || state.settings.orientation,
+        dataImpressao: now,
+      });
+    });
+    if (state.history.length > 300) state.history = state.history.slice(0, 300);
+    AppState.save();
+  }
+
+  function reprintFromHistory(historyId) {
+    const state = AppState.get();
+    const h = state.history.find(x => x.id === historyId);
+    if (!h) return null;
+    const p = {
+      id: Utils.uid('prod'),
+      nome: h.nome, embalagem: h.embalagem,
+      precoDe: h.precoDe, precoPor: h.precoPor, validade: h.validade,
+      copias: h.copiasImpressas || 1,
+      templateId: h.templateId,
+      pageSize: h.pageSize || state.settings.pageSize || 'A4',
+      orientation: h.orientation || state.settings.orientation || 'retrato',
+      elements: (h.elementsSnapshot && h.elementsSnapshot.length) ? Templates.cloneElementsWithNewIds(h.elementsSnapshot) : buildElementsForTemplate(h.templateId),
+      createdAt: new Date().toISOString(),
+    };
+    state.products.push(p);
+    AppState.save();
+    return p;
+  }
+  function clearHistory() {
+    AppState.get().history = [];
+    AppState.save();
+  }
+  function getGlobalStats() {
+    const state = AppState.get();
+    const counts = {};
+    state.history.forEach(h => { counts[h.nome] = (counts[h.nome] || 0) + (h.copiasImpressas || 0); });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const totalImpressos = state.history.reduce((s, h) => s + (h.copiasImpressas || 0), 0);
+    return {
+      valorTotalFila: getQueueStats().valorEconomizado,
+      produtoMaisImpresso: top.length ? top[0][0] : null,
+      totalImpressos,
+      produtosCadastrados: state.products.length,
+      topProdutos: top,
+    };
+  }
+
+  /* Agrupa a fila por tamanho+orientação de folha (cada placa carrega o próprio
+     tamanho). Usado para o seletor "o que imprimir" e para filtrar o lote real
+     enviado à impressora — páginas de tamanhos diferentes não podem ser
+     impressas juntas em um único job do navegador. */
+  function getCartazSizeGroups() {
+    const products = AppState.get().products;
+    const map = {};
+    products.forEach(p => {
+      const pageSize = p.pageSize || 'A4';
+      const orientation = p.orientation || 'retrato';
+      const key = pageSize + '|' + orientation;
+      if (!map[key]) map[key] = { key, pageSize, orientation, count: 0, copias: 0, products: [] };
+      map[key].count += 1;
+      map[key].copias += (p.copias || 1);
+      map[key].products.push(p);
+    });
+    return Object.values(map).sort((a, b) => b.copias - a.copias);
+  }
+
+  return {
+    createProduct, addProduct, removeProduct, updateProduct, getProduct, duplicateProduct,
+    applyTemplateToProduct, clearQueue, buildElementsForTemplate, getTemplate, setDefaultTemplate, defaultTemplateId,
+    parseBatchText, importBatch,
+    getQueueStats, registerPrint, reprintFromHistory, clearHistory, getGlobalStats, getCartazSizeGroups,
+  };
+})();
+
+/* ======================================================================
+   MÓDULO: PRINT ENGINE
+   Monta o DOM de impressão (cartazes em página cheia OU etiquetas em
+   grade), injeta o @page correto e aciona a impressão do navegador.
+   ====================================================================== */
+const PrintEngine = (() => {
+  function setPageCSS(sizeKey, orientation) {
+    const size = AppState.PAGE_SIZES_MM[sizeKey] || AppState.PAGE_SIZES_MM.A4;
+    let w = size.w, h = size.h;
+    if (orientation === 'paisagem') { const t = w; w = h; h = t; }
+    let styleEl = document.getElementById('page-size-style');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'page-size-style';
+      document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `@page { size: ${w}mm ${h}mm; margin: 0; }`;
+    return { w, h };
+  }
+
+  /* cartazGroupKey: string "TAMANHO|orientacao" (ex: "A4|retrato") indicando qual
+     grupo de placas imprimir agora. Ignorado no modo etiqueta, onde todos os
+     produtos da fila entram na mesma grade compartilhada. */
+  function buildAndFill(cartazGroupKey) {
+    const settings = AppState.get().settings;
+    const printArea = document.getElementById('print-area');
+    printArea.innerHTML = '';
+
+    if (settings.mediaType === 'etiqueta') {
+      const pageMM = setPageCSS(settings.pageSize, settings.orientation);
+      const jobs = [];
+      AppState.get().products.forEach(p => { for (let i = 0; i < (p.copias || 1); i++) jobs.push(p); });
+      if (!jobs.length) return { ok: false };
+
+      const cols = Math.max(1, settings.gridCols || 3);
+      const rows = Math.max(1, settings.gridRows || 7);
+      const perPage = cols * rows;
+      const pending = [];
+      for (let i = 0; i < jobs.length; i += perPage) {
+        const chunk = jobs.slice(i, i + perPage);
+        const page = document.createElement('div');
+        page.className = 'print-page etiqueta-grid';
+        page.style.width = pageMM.w + 'mm';
+        page.style.height = pageMM.h + 'mm';
+        page.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        page.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+        chunk.forEach(product => {
+          const tpl = QueueManager.getTemplate(product.templateId);
+          const cell = document.createElement('div');
+          cell.className = 'etiqueta-cell';
+          cell.style.background = tpl ? tpl.background : '#fff';
+          page.appendChild(cell);
+          pending.push({ container: cell, product });
+        });
+        printArea.appendChild(page);
+      }
+      pending.forEach(({ container, product }) => CanvasEngine.renderInto(container, product.elements, product));
+      return { ok: true, totalPaginas: printArea.querySelectorAll('.print-page').length, totalItens: jobs.length, printedProducts: AppState.get().products.slice() };
+    }
+
+    // ---- modo Cartaz: imprime só o grupo de tamanho selecionado ----
+    const groups = QueueManager.getCartazSizeGroups();
+    if (!groups.length) return { ok: false };
+    const group = groups.find(g => g.key === cartazGroupKey) || groups[0];
+    const pageMM = setPageCSS(group.pageSize, group.orientation);
+
+    const pending = [];
+    group.products.forEach(product => {
+      const tpl = QueueManager.getTemplate(product.templateId);
+      for (let i = 0; i < (product.copias || 1); i++) {
+        const page = document.createElement('div');
+        page.className = 'print-page';
+        page.style.width = pageMM.w + 'mm';
+        page.style.height = pageMM.h + 'mm';
+        page.style.background = tpl ? tpl.background : '#fff';
+        const inner = document.createElement('div');
+        inner.style.position = 'absolute';
+        inner.style.left = '5mm'; inner.style.top = '5mm';
+        inner.style.right = '5mm'; inner.style.bottom = '5mm';
+        page.appendChild(inner);
+        printArea.appendChild(page);
+        pending.push({ container: inner, product });
+      }
+    });
+    if (!pending.length) return { ok: false };
+    pending.forEach(({ container, product }) => CanvasEngine.renderInto(container, product.elements, product));
+    return { ok: true, totalPaginas: printArea.querySelectorAll('.print-page').length, totalItens: pending.length, printedProducts: group.products };
+  }
+
+  function waitForImages(container) {
+    const imgs = container.querySelectorAll('img');
+    const promises = Array.from(imgs).map(img => {
+      if (img.complete) return Promise.resolve();
+      return new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
+    });
+    return Promise.all(promises);
+  }
+
+  function printQueue(cartazGroupKey) {
+    const result = buildAndFill(cartazGroupKey);
+    if (!result.ok) {
+      Toasts.show('Não há produtos para imprimir nesse grupo.', 'error');
+      return false;
+    }
+    QueueManager.registerPrint(result.printedProducts);
+    const printArea = document.getElementById('print-area');
+    waitForImages(printArea).then(() => {
+      setTimeout(() => window.print(), 60);
+    });
+    return result;
+  }
+
+  return { printQueue, setPageCSS, buildAndFill };
+})();
+
+/* ======================================================================
+   MÓDULO: UI EVENTS (parte 1/2 — helpers e renderização de telas)
+   ====================================================================== */
+const UIEvents = (() => {
+  let pendingImageTargetElId = null;
+  let pendingImageContext = 'editor';
+  let confirmCallback = null;
+
+  function refreshIcons() { if (window.lucide) lucide.createIcons(); }
+  function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    refreshIcons();
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+    const anyOpen = document.querySelectorAll('.modal-backdrop:not(.hidden)').length > 0;
+    if (!anyOpen) document.body.style.overflow = '';
+  }
+  function showConfirm(message, onConfirm) {
+    document.getElementById('modal-confirm-message').textContent = message;
+    confirmCallback = onConfirm;
+    openModal('modal-confirm');
+  }
+  function updateQueueBadge() {
+    const badge = document.getElementById('queue-count-badge');
+    if (badge) badge.textContent = AppState.get().products.length;
+  }
+  function populateTemplateSelect(selectEl, selectedId) {
+    if (!selectEl) return;
+    const templates = AppState.get().templates;
+    selectEl.innerHTML = templates.map(t => `<option value="${t.id}">${Utils.escapeHtml(t.name)}</option>`).join('');
+    if (selectedId) selectEl.value = selectedId;
+  }
+  function resizeImageToDataUrl(file, maxWidth, callback) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxWidth) { h = Math.round(h * (maxWidth / w)); w = maxWidth; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL('image/png', 0.85));
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* ---------------- Navegação ---------------- */
+  function switchTab(tabName) {
+    AppState.ui.activeTab = tabName;
+    document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+    const target = document.getElementById('tab-content-' + tabName);
+    if (target) { target.classList.remove('hidden'); target.classList.add('animate-in'); }
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.mobile-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+    if (tabName === 'editor') renderEditorTab();
+    if (tabName === 'fila') renderFilaTab();
+    if (tabName === 'modelos') renderModelosTab();
+    if (tabName === 'estatisticas') renderEstatisticasTab();
+    if (tabName === 'cadastro') {
+      const draft = getCadastroDraft();
+      populateTemplateSelect(document.getElementById('select-template'), draft.templateId);
+      document.getElementById('input-pageSize').value = draft.pageSize;
+      document.getElementById('input-orientation').value = draft.orientation;
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+    }
+    document.querySelector('main').scrollTo(0, 0);
+    refreshIcons();
+  }
+
+  /* ---------------- Editor Visual ---------------- */
+  function scrollPanelIntoViewOnMobile(panelId) {
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      const panel = document.getElementById(panelId);
+      if (panel) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  }
+  function selectElement(elId, product) {
+    AppState.ui.selectedElementId = elId;
+    highlightSelected(document.getElementById('editor-canvas'));
+    renderLayersPanel(product);
+    renderPropertiesPanel(product);
+    scrollPanelIntoViewOnMobile('properties-panel');
+    refreshIcons();
+  }
+  function highlightSelected(canvas) {
+    canvas.querySelectorAll('.canvas-el').forEach(w => w.classList.toggle('selected', w.dataset.elId === AppState.ui.selectedElementId));
+  }
+  function renderCanvasForProduct(product) {
+    const pageSize = product.pageSize || 'A4';
+    const orientation = product.orientation || 'retrato';
+    const size = AppState.PAGE_SIZES_MM[pageSize] || AppState.PAGE_SIZES_MM.A4;
+    let w = size.w, h = size.h;
+    if (orientation === 'paisagem') { const t = w; w = h; h = t; }
+    const canvas = document.getElementById('editor-canvas');
+    canvas.style.aspectRatio = `${w} / ${h}`;
+    canvas.style.width = '100%';
+    canvas.style.maxWidth = (w > h ? '580px' : '430px');
+    canvas.style.borderRadius = '6px';
+    const tpl = QueueManager.getTemplate(product.templateId);
+    canvas.style.background = tpl ? tpl.background : '#fff';
+    document.getElementById('editor-canvas-label').textContent = `${pageSize} · ${orientation === 'paisagem' ? 'Paisagem' : 'Retrato'}`;
+    const pageSizeSelect = document.getElementById('select-editor-pageSize');
+    const orientationSelect = document.getElementById('select-editor-orientation');
+    if (pageSizeSelect) pageSizeSelect.value = pageSize;
+    if (orientationSelect) orientationSelect.value = orientation;
+
+    CanvasEngine.renderInto(canvas, product.elements, product);
+    CanvasEngine.makeInteractive(canvas, product, {
+      selectedId: AppState.ui.selectedElementId,
+      onSelect: (elId) => selectElement(elId, product),
+      onChange: () => { AppState.save(); renderLayersPanel(product); },
+    });
+  }
+  function renderLayersPanel(product) {
+    const container = document.getElementById('layers-list');
+    const sorted = [...product.elements].sort((a, b) => b.zIndex - a.zIndex);
+    if (!sorted.length) {
+      container.innerHTML = `<p class="text-xs text-[var(--ink-faint)] py-4 text-center">Nenhum elemento ainda.</p>`;
+      return;
+    }
+    const semDesconto = !CanvasEngine.hasValidDesconto(product);
+    container.innerHTML = sorted.map(elData => {
+      const isSelected = elData.id === AppState.ui.selectedElementId;
+      const manuallyHidden = elData.visible === false;
+      const autoHidden = semDesconto && (elData.type === 'precoDe' || elData.type === 'desconto');
+      const hidden = manuallyHidden || autoHidden;
+      const label = CanvasEngine.getElementLabel(elData) + (autoHidden && !manuallyHidden ? ' (sem preço "de")' : '');
+      return `
+      <div class="flex items-center gap-1 px-2 py-1.5 rounded-lg cursor-pointer ${isSelected ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--paper)]'}" data-layer-id="${elData.id}">
+        <i data-lucide="${CanvasEngine.getElementIcon(elData)}" class="w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-[var(--accent-dark)]' : 'text-[var(--ink-faint)]'}"></i>
+        <span class="text-xs font-medium truncate flex-1 ${hidden ? 'text-[var(--ink-faint)] line-through' : 'text-[var(--ink)]'}" title="${autoHidden ? 'Este elemento some automaticamente quando não há preço de/por para comparar' : ''}">${Utils.escapeHtml(label)}</span>
+        <button class="p-1 rounded hover:bg-white/80 text-[var(--ink-faint)] hover:text-[var(--ink)] ${autoHidden ? 'opacity-40 pointer-events-none' : ''}" data-action="toggle-visibility" data-id="${elData.id}" title="Mostrar/ocultar"><i data-lucide="${manuallyHidden ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i></button>
+        <button class="p-1 rounded hover:bg-white/80 text-[var(--ink-faint)] hover:text-[var(--ink)]" data-action="bring-front" data-id="${elData.id}" title="Trazer para frente"><i data-lucide="chevron-up" class="w-3.5 h-3.5"></i></button>
+        <button class="p-1 rounded hover:bg-white/80 text-[var(--ink-faint)] hover:text-[var(--ink)]" data-action="send-back" data-id="${elData.id}" title="Enviar para trás"><i data-lucide="chevron-down" class="w-3.5 h-3.5"></i></button>
+      </div>`;
+    }).join('');
+    refreshIcons();
+  }
+  function buildPropertiesPanelHTML(elData) {
+    const st = elData.style || {};
+    const isText = ['nome', 'embalagem', 'validade', 'freetext', 'precoDe', 'desconto', 'precoPor'].includes(elData.type);
+    let extra = '';
+    if (elData.type === 'freetext') {
+      extra += `<div class="mb-3"><label class="field-label">Conteúdo</label><textarea class="input" rows="2" data-prop="content">${Utils.escapeHtml(elData.content)}</textarea></div>`;
+    }
+    if (elData.type === 'qrcode') {
+      extra += `<div class="mb-3"><label class="field-label">Conteúdo do QR Code</label><input class="input" type="text" data-prop="content" value="${Utils.escapeHtml(elData.content)}"></div>`;
+    }
+    if (elData.type === 'barcode') {
+      extra += `<div class="mb-3"><label class="field-label">Código</label><input class="input mb-2" type="text" data-prop="content" value="${Utils.escapeHtml(elData.content)}">
+      <label class="field-label">Formato</label><select class="input" data-prop="style.barcodeFormat">
+      <option value="CODE128" ${st.barcodeFormat === 'EAN13' ? '' : 'selected'}>CODE128</option>
+      <option value="EAN13" ${st.barcodeFormat === 'EAN13' ? 'selected' : ''}>EAN-13</option></select></div>`;
+    }
+    if (elData.type === 'image') {
+      extra += `<div class="mb-3"><button type="button" class="btn btn-ghost btn-sm w-full" id="btn-replace-image"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Trocar imagem</button></div>`;
+    }
+    let textControls = '';
+    if (isText) {
+      const isBold = parseInt(st.fontWeight, 10) >= 700;
+      const fontOptions = Object.keys(CanvasEngine.FONT_LABELS).map(key =>
+        `<option value="${key}" ${st.fontFamily === key ? 'selected' : ''} style="font-family:${CanvasEngine.FONT_MAP[key]};">${CanvasEngine.FONT_LABELS[key]}</option>`
+      ).join('');
+      textControls = `
+      <div class="mb-3">
+        <label class="field-label">Fonte</label>
+        <select class="input" data-prop="style.fontFamily">${fontOptions}</select>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div><label class="field-label">Tamanho (%)</label><input class="input tabular" type="number" step="0.2" min="1" max="40" data-prop="style.fontSize" value="${st.fontSize}"></div>
+        <div><label class="field-label">Cor</label><input class="input" type="color" data-prop="style.color" value="${st.color}" style="padding:0.2rem; height:2.35rem;"></div>
+      </div>
+      <div class="mb-3">
+        <label class="field-label">Estilo</label>
+        <div class="flex gap-1.5">
+          <button type="button" class="btn btn-ghost btn-sm flex-1" data-bold-toggle="1" style="${isBold ? 'background:var(--ink); color:#fff;' : ''}" title="Negrito"><i data-lucide="bold" class="w-3.5 h-3.5"></i></button>
+          <button type="button" class="btn btn-ghost btn-sm flex-1 ${st.textAlign === 'left' ? '!bg-[var(--ink)] !text-white' : ''}" data-align="left"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
+          <button type="button" class="btn btn-ghost btn-sm flex-1 ${st.textAlign === 'center' ? '!bg-[var(--ink)] !text-white' : ''}" data-align="center"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
+          <button type="button" class="btn btn-ghost btn-sm flex-1 ${st.textAlign === 'right' ? '!bg-[var(--ink)] !text-white' : ''}" data-align="right"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>`;
+    }
+    return `
+      <div class="mb-3 pb-3 border-b border-[var(--line)]">
+        <span class="text-[10px] uppercase tracking-wide font-bold text-[var(--ink-faint)]">Elemento selecionado</span>
+        <div class="font-display text-sm mt-0.5" style="font-weight:700;">${Utils.escapeHtml(CanvasEngine.getElementLabel(elData))}</div>
+      </div>
+      ${extra}${textControls}
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div><label class="field-label">X %</label><input class="input tabular" type="number" step="0.5" data-prop="x" value="${elData.x.toFixed(1)}"></div>
+        <div><label class="field-label">Y %</label><input class="input tabular" type="number" step="0.5" data-prop="y" value="${elData.y.toFixed(1)}"></div>
+        <div><label class="field-label">Largura %</label><input class="input tabular" type="number" step="0.5" data-prop="width" value="${elData.width.toFixed(1)}"></div>
+        <div><label class="field-label">Altura %</label><input class="input tabular" type="number" step="0.5" data-prop="height" value="${elData.height.toFixed(1)}"></div>
+      </div>
+      <div class="flex gap-2 pt-2 border-t border-[var(--line)]">
+        <button type="button" id="btn-duplicate-element" class="btn btn-ghost btn-sm flex-1"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Duplicar</button>
+        <button type="button" id="btn-delete-element" class="btn btn-danger-ghost btn-sm flex-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Excluir</button>
+      </div>`;
+  }
+  function renderPropertiesPanel(product) {
+    const panel = document.getElementById('properties-panel');
+    const elData = product.elements.find(e => e.id === AppState.ui.selectedElementId);
+    if (!elData) {
+      panel.innerHTML = `<p class="text-xs text-[var(--ink-faint)] py-6 text-center">Selecione um elemento no canvas ou nas camadas.</p>`;
+      return;
+    }
+    panel.innerHTML = buildPropertiesPanelHTML(elData);
+    refreshIcons();
+  }
+  function applyPropChange(elData, propPath, rawValue) {
+    if (propPath.startsWith('style.')) {
+      const key = propPath.slice(6);
+      elData.style[key] = key === 'fontSize' ? (parseFloat(rawValue) || 1) : rawValue;
+    } else if (propPath === 'content') {
+      elData.content = rawValue;
+    } else if (['x', 'y', 'width', 'height'].includes(propPath)) {
+      const v = parseFloat(rawValue);
+      if (isFinite(v)) elData[propPath] = v;
+    }
+  }
+  function renderEditorTab() {
+    const products = AppState.get().products;
+    const productSelect = document.getElementById('select-editor-product');
+    const emptyState = document.getElementById('editor-empty-state');
+    const mainGrid = document.getElementById('editor-main-grid');
+    if (!products.length) {
+      emptyState.classList.remove('hidden');
+      mainGrid.classList.add('hidden');
+      productSelect.innerHTML = '';
+      return;
+    }
+    emptyState.classList.add('hidden');
+    mainGrid.classList.remove('hidden');
+    if (!AppState.ui.selectedProductId || !products.find(p => p.id === AppState.ui.selectedProductId)) {
+      AppState.ui.selectedProductId = products[0].id;
+    }
+    productSelect.innerHTML = products.map(p => `<option value="${p.id}">${Utils.escapeHtml(p.nome || '(sem nome)')}</option>`).join('');
+    productSelect.value = AppState.ui.selectedProductId;
+    const templateSelect = document.getElementById('select-editor-template');
+    populateTemplateSelect(templateSelect);
+    const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+    templateSelect.value = product.templateId;
+    renderCanvasForProduct(product);
+    renderLayersPanel(product);
+    renderPropertiesPanel(product);
+    refreshIcons();
+  }
+
+  /* ---------------- Cadastro: pré-visualização ao vivo (rascunho) ---------------- */
+  function resetCadastroDraft() {
+    const templateId = QueueManager.defaultTemplateId();
+    AppState.ui.cadastroDraft = {
+      id: Utils.uid('draft'),
+      nome: '', embalagem: '', precoDe: null, precoPor: 0, validade: '', copias: 1,
+      templateId,
+      pageSize: 'A4',
+      orientation: 'retrato',
+      elements: QueueManager.buildElementsForTemplate(templateId),
+    };
+    AppState.ui.cadastroSelectedElementId = null;
+    return AppState.ui.cadastroDraft;
+  }
+  function getCadastroDraft() {
+    if (!AppState.ui.cadastroDraft) return resetCadastroDraft();
+    return AppState.ui.cadastroDraft;
+  }
+  function selectCadastroElement(elId) {
+    AppState.ui.cadastroSelectedElementId = elId;
+    const canvas = document.getElementById('cadastro-canvas');
+    if (canvas) canvas.querySelectorAll('.canvas-el').forEach(w => w.classList.toggle('selected', w.dataset.elId === elId));
+    renderCadastroPropertiesPanel();
+    scrollPanelIntoViewOnMobile('cadastro-properties-panel');
+  }
+  function renderCadastroCanvas() {
+    const draft = getCadastroDraft();
+    const canvas = document.getElementById('cadastro-canvas');
+    if (!canvas) return;
+    const pageSize = draft.pageSize || 'A4';
+    const orientation = draft.orientation || 'retrato';
+    const size = AppState.PAGE_SIZES_MM[pageSize] || AppState.PAGE_SIZES_MM.A4;
+    let w = size.w, h = size.h;
+    if (orientation === 'paisagem') { const t = w; w = h; h = t; }
+    canvas.style.aspectRatio = `${w} / ${h}`;
+    canvas.style.width = '100%';
+    canvas.style.maxWidth = (w > h ? '480px' : '340px');
+    canvas.style.borderRadius = '6px';
+    const tpl = QueueManager.getTemplate(draft.templateId);
+    canvas.style.background = tpl ? tpl.background : '#fff';
+    const label = document.getElementById('cadastro-canvas-label');
+    if (label) label.textContent = `${pageSize} · ${orientation === 'paisagem' ? 'Paisagem' : 'Retrato'}`;
+
+    CanvasEngine.renderInto(canvas, draft.elements, draft);
+    CanvasEngine.makeInteractive(canvas, draft, {
+      selectedId: AppState.ui.cadastroSelectedElementId,
+      onSelect: (elId) => selectCadastroElement(elId),
+      onChange: () => {},
+    });
+  }
+  function renderCadastroPropertiesPanel() {
+    const panel = document.getElementById('cadastro-properties-panel');
+    if (!panel) return;
+    const draft = getCadastroDraft();
+    const elData = draft.elements.find(e => e.id === AppState.ui.cadastroSelectedElementId);
+    if (!elData) {
+      panel.innerHTML = `<p class="text-xs text-[var(--ink-faint)] py-6 text-center">Toque em um elemento da placa para ajustar fonte, tamanho, cor, negrito ou posição.</p>`;
+      return;
+    }
+    panel.innerHTML = buildPropertiesPanelHTML(elData);
+    refreshIcons();
+  }
+  function handleCadastroPropertyInput(e) {
+    const t = e.target;
+    if (!t.dataset.prop) return;
+    const draft = getCadastroDraft();
+    const elData = draft.elements.find(x => x.id === AppState.ui.cadastroSelectedElementId);
+    if (!elData) return;
+    applyPropChange(elData, t.dataset.prop, t.value);
+    renderCadastroCanvas();
+  }
+  function handleCadastroPropertiesClick(e) {
+    const draft = getCadastroDraft();
+    const elData = draft.elements.find(x => x.id === AppState.ui.cadastroSelectedElementId);
+
+    const boldBtn = e.target.closest('[data-bold-toggle]');
+    if (boldBtn && elData) {
+      const isBold = parseInt(elData.style.fontWeight, 10) >= 700;
+      elData.style.fontWeight = isBold ? '500' : '800';
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+      return;
+    }
+    const alignBtn = e.target.closest('[data-align]');
+    if (alignBtn && elData) {
+      elData.style.textAlign = alignBtn.dataset.align;
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+      return;
+    }
+    if (e.target.closest('#btn-duplicate-element') && elData) {
+      const copy = CanvasEngine.duplicateElement(draft, elData.id);
+      AppState.ui.cadastroSelectedElementId = copy.id;
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+      return;
+    }
+    if (e.target.closest('#btn-delete-element') && elData) {
+      CanvasEngine.deleteElement(draft, elData.id);
+      AppState.ui.cadastroSelectedElementId = null;
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+      return;
+    }
+    if (e.target.closest('#btn-replace-image') && elData) {
+      pendingImageTargetElId = elData.id;
+      pendingImageContext = 'cadastro';
+      document.getElementById('input-image-upload').click();
+    }
+  }
+
+  /* ---------------- Fila de Impressão ---------------- */
+  function renderQueueRow(p) {
+    const tpl = QueueManager.getTemplate(p.templateId);
+    const temDesconto = CanvasEngine.hasValidDesconto(p);
+    const pageSize = p.pageSize || 'A4';
+    const orientation = p.orientation || 'retrato';
+    const sizeOptions = ['A3', 'A4', 'A5'].flatMap(sz => ['retrato', 'paisagem'].map(or => {
+      const val = `${sz}|${or}`;
+      const sel = (sz === pageSize && or === orientation) ? 'selected' : '';
+      return `<option value="${val}" ${sel}>${sz} · ${or === 'retrato' ? 'Retrato' : 'Paisagem'}</option>`;
+    })).join('');
+    return `
+    <div class="tag-card rounded-2xl px-4 py-3.5 pl-9 flex flex-wrap items-center gap-3.5">
+      <div class="min-w-[160px] flex-1">
+        <div class="font-display text-[14px] truncate" style="font-weight:700;">${Utils.escapeHtml(p.nome || '(sem nome)')}</div>
+        <div class="text-xs text-[var(--ink-soft)] mt-0.5 flex items-center gap-1.5 flex-wrap">
+          <span>${Utils.escapeHtml(p.embalagem || '—')}</span><span class="text-[var(--ink-faint)]">·</span><span>${tpl ? Utils.escapeHtml(tpl.name) : '—'}</span>
+          ${p.validade ? `<span class="text-[var(--ink-faint)]">·</span><span>até ${Utils.escapeHtml(p.validade)}</span>` : ''}
+        </div>
+      </div>
+      <div class="queue-row-controls flex flex-wrap items-center gap-3">
+        <div class="text-right">
+          ${temDesconto ? `<div class="text-[11px] text-[var(--ink-faint)] line-through tabular">${Utils.formatBRL(p.precoDe)}</div>` : ''}
+          <div class="font-display tabular text-base" style="font-weight:800; color:var(--accent-dark);">${Utils.formatBRL(p.precoPor)}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label class="text-[11px] text-[var(--ink-soft)] font-medium">folha</label>
+          <select class="input !w-[120px] !py-1.5 tabular" data-size-id="${p.id}">${sizeOptions}</select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label class="text-[11px] text-[var(--ink-soft)] font-medium">cópias</label>
+          <input type="number" min="1" class="input tabular !w-16 !py-1.5 text-center" data-copias-id="${p.id}" value="${p.copias}">
+        </div>
+        <div class="flex items-center gap-1">
+          <button class="btn btn-ghost btn-icon btn-sm" data-action="edit" data-id="${p.id}" title="Editar no canvas"><i data-lucide="palette" class="w-3.5 h-3.5"></i></button>
+          <button class="btn btn-ghost btn-icon btn-sm" data-action="duplicate" data-id="${p.id}" title="Duplicar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+          <button class="btn btn-danger-ghost btn-icon btn-sm" data-action="remove" data-id="${p.id}" title="Remover"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+        </div>
+      </div>
+    </div>`;
+  }
+  function renderFilaTab() {
+    const state = AppState.get();
+    const settings = state.settings;
+    document.getElementById('select-media-type').value = settings.mediaType;
+    document.getElementById('select-page-size').value = settings.pageSize;
+    document.getElementById('select-orientation').value = settings.orientation;
+    document.getElementById('select-grid-preset').value = settings.gridPreset;
+    document.getElementById('input-grid-cols').value = settings.gridCols;
+    document.getElementById('input-grid-rows').value = settings.gridRows;
+    toggleMediaTypeSections();
+    renderPrintSizeChips();
+    const stats = QueueManager.getQueueStats();
+    document.getElementById('stat-total-produtos').textContent = stats.totalProdutos;
+    document.getElementById('stat-total-copias').textContent = stats.totalCopias;
+    document.getElementById('stat-valor-economizado').textContent = Utils.formatBRL(stats.valorEconomizado);
+    const listEl = document.getElementById('queue-list');
+    const emptyEl = document.getElementById('queue-empty-state');
+    const actionBar = document.getElementById('print-action-bar');
+    if (!state.products.length) {
+      listEl.innerHTML = '';
+      emptyEl.classList.remove('hidden');
+      actionBar.classList.add('hidden');
+    } else {
+      emptyEl.classList.add('hidden');
+      actionBar.classList.remove('hidden');
+      listEl.innerHTML = state.products.map(renderQueueRow).join('');
+    }
+    refreshIcons();
+  }
+  function renderPrintSizeChips() {
+    const groups = QueueManager.getCartazSizeGroups();
+    const bySize = { A3: { retrato: null, paisagem: null, total: 0 }, A4: { retrato: null, paisagem: null, total: 0 }, A5: { retrato: null, paisagem: null, total: 0 } };
+    groups.forEach(g => { bySize[g.pageSize][g.orientation] = g; bySize[g.pageSize].total += g.copias; });
+
+    if (!AppState.ui.selectedPrintSize || bySize[AppState.ui.selectedPrintSize].total === 0) {
+      const firstWithItems = ['A4', 'A3', 'A5'].find(sz => bySize[sz].total > 0);
+      AppState.ui.selectedPrintSize = firstWithItems || 'A4';
+      AppState.ui.selectedPrintOrientation = null;
+    }
+
+    const sizeChipsEl = document.getElementById('print-size-chips');
+    sizeChipsEl.innerHTML = ['A3', 'A4', 'A5'].map(sz => {
+      const d = bySize[sz];
+      const isActive = sz === AppState.ui.selectedPrintSize;
+      const isEmpty = d.total === 0;
+      return `<button type="button" data-size-chip="${sz}" class="size-chip ${isActive ? 'active' : ''} ${isEmpty ? 'empty' : ''}" ${isEmpty ? 'disabled' : ''}>${sz} <span class="chip-count">${d.total}</span></button>`;
+    }).join('');
+
+    const sizeData = bySize[AppState.ui.selectedPrintSize];
+    const availableOrientations = ['retrato', 'paisagem'].filter(or => sizeData[or]);
+    const orientEl = document.getElementById('print-orientation-chips');
+    if (availableOrientations.length > 1) {
+      if (!AppState.ui.selectedPrintOrientation || !sizeData[AppState.ui.selectedPrintOrientation]) {
+        AppState.ui.selectedPrintOrientation = availableOrientations[0];
+      }
+      orientEl.classList.remove('hidden');
+      orientEl.innerHTML = availableOrientations.map(or => {
+        const g = sizeData[or];
+        const isActive = or === AppState.ui.selectedPrintOrientation;
+        return `<button type="button" data-orient-chip="${or}" class="orient-chip ${isActive ? 'active' : ''}">${or === 'retrato' ? 'Retrato' : 'Paisagem'} <span class="chip-count">${g.copias}</span></button>`;
+      }).join('');
+    } else {
+      orientEl.classList.add('hidden');
+      orientEl.innerHTML = '';
+      AppState.ui.selectedPrintOrientation = availableOrientations[0] || null;
+    }
+    refreshIcons();
+  }
+  function getSelectedPrintGroupKey() {
+    return `${AppState.ui.selectedPrintSize}|${AppState.ui.selectedPrintOrientation}`;
+  }
+  function toggleMediaTypeSections() {
+    const isEtiqueta = document.getElementById('select-media-type').value === 'etiqueta';
+    const etiquetaSettings = document.getElementById('etiqueta-only-settings');
+    if (isEtiqueta) {
+      etiquetaSettings.classList.remove('hidden');
+      etiquetaSettings.classList.add('contents');
+    } else {
+      etiquetaSettings.classList.remove('contents');
+      etiquetaSettings.classList.add('hidden');
+    }
+    const preset = document.getElementById('select-grid-preset').value;
+    document.getElementById('etiqueta-grid-custom').classList.toggle('hidden', !(isEtiqueta && preset === 'custom'));
+    document.getElementById('cartaz-print-group-section').classList.toggle('hidden', isEtiqueta);
+  }
+  function applyGridPreset(preset) {
+    const settings = AppState.get().settings;
+    if (preset === '3x7') { settings.gridCols = 3; settings.gridRows = 7; }
+    else if (preset === '4x8') { settings.gridCols = 4; settings.gridRows = 8; }
+    settings.gridPreset = preset;
+  }
+
+  /* ---------------- Modelos ---------------- */
+  function renderTemplateCard(t) {
+    const isDefault = QueueManager.defaultTemplateId() === t.id;
+    return `
+    <div class="tag-card rounded-2xl p-4 pl-9" style="${isDefault ? 'box-shadow: 0 0 0 2px var(--accent);' : ''}">
+      <div id="thumb-${t.id}" class="canvas-page w-full pointer-events-none" style="aspect-ratio:210/297; max-width:100%; border-radius:8px;"></div>
+      <div class="flex items-center justify-between mt-3 gap-2">
+        <div class="min-w-0">
+          <div class="font-display text-[13.5px] truncate" style="font-weight:700;">${Utils.escapeHtml(t.name)}</div>
+          <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+            <span class="text-[10.5px] font-bold ${t.isPreset ? 'text-[var(--ink-faint)]' : 'text-[var(--verde)]'}">${t.isPreset ? 'INCLUÍDO' : 'PERSONALIZADO'}</span>
+            ${isDefault ? `<span class="text-[10.5px] font-bold text-[var(--accent-dark)] flex items-center gap-0.5"><i data-lucide="star" class="w-3 h-3 fill-current"></i> PADRÃO ATUAL</span>` : ''}
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          ${!isDefault ? `<button class="btn btn-ghost btn-icon btn-sm" data-action="set-default-template" data-id="${t.id}" title="Definir como padrão para novos produtos"><i data-lucide="star" class="w-3.5 h-3.5"></i></button>` : ''}
+          <button class="btn btn-ghost btn-icon btn-sm" data-action="duplicate-template" data-id="${t.id}" title="Duplicar"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+          ${!t.isPreset ? `<button class="btn btn-danger-ghost btn-icon btn-sm" data-action="delete-template" data-id="${t.id}" title="Excluir"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }
+  function renderModelosTab() {
+    const templates = AppState.get().templates;
+    const grid = document.getElementById('templates-grid');
+    grid.innerHTML = templates.map(renderTemplateCard).join('');
+    const demoProduct = { nome: 'Produto Exemplo', embalagem: 'kg', precoDe: 9.99, precoPor: 6.99, validade: '31/12/2026' };
+    templates.forEach(t => {
+      const thumb = document.getElementById('thumb-' + t.id);
+      if (thumb) { thumb.style.background = t.background; CanvasEngine.renderInto(thumb, t.elements, demoProduct); }
+    });
+    refreshIcons();
+  }
+
+  /* ---------------- Estatísticas ---------------- */
+  function renderEstatisticasTab() {
+    const stats = QueueManager.getGlobalStats();
+    document.getElementById('stat-valor-total-fila').textContent = Utils.formatBRL(stats.valorTotalFila);
+    document.getElementById('stat-produto-mais-impresso').textContent = stats.produtoMaisImpresso || '—';
+    document.getElementById('stat-total-impressos').textContent = stats.totalImpressos;
+    document.getElementById('stat-produtos-cadastrados').textContent = stats.produtosCadastrados;
+    const chartEl = document.getElementById('top-produtos-chart');
+    if (!stats.topProdutos.length) {
+      chartEl.innerHTML = `<p class="text-xs text-[var(--ink-faint)] py-4 text-center">Sem impressões registradas ainda.</p>`;
+    } else {
+      const max = stats.topProdutos[0][1];
+      chartEl.innerHTML = stats.topProdutos.map(([nome, count]) => `
+        <div>
+          <div class="flex justify-between text-xs font-medium mb-1"><span class="truncate pr-2">${Utils.escapeHtml(nome)}</span><span class="tabular text-[var(--ink-soft)] shrink-0">${count}×</span></div>
+          <div class="h-2 rounded-full bg-[var(--paper)] overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(4, (count / max) * 100)}%; background:var(--accent);"></div></div>
+        </div>`).join('');
+    }
+    const state = AppState.get();
+    const historyEmpty = document.getElementById('history-empty-state');
+    const historyList = document.getElementById('history-list');
+    if (!state.history.length) {
+      historyEmpty.classList.remove('hidden');
+      historyList.innerHTML = '';
+    } else {
+      historyEmpty.classList.add('hidden');
+      historyList.innerHTML = state.history.map(h => `
+        <div class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--paper)]">
+          <div class="min-w-0 flex-1">
+            <div class="text-[13px] font-semibold truncate">${Utils.escapeHtml(h.nome)}</div>
+            <div class="text-[11px] text-[var(--ink-soft)]">${Utils.formatDateTimeBR(h.dataImpressao)} · ${h.copiasImpressas}× · ${Utils.escapeHtml(h.templateName || '')}</div>
+          </div>
+          <button class="btn btn-ghost btn-sm shrink-0" data-reprint-id="${h.id}"><i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reimprimir</button>
+        </div>`).join('');
+    }
+    refreshIcons();
+  }
+
+  /* (o restante do módulo — bindEvents/init — continua abaixo) */
+
+  /* ======================================================================
+     UI EVENTS (parte 2/2 — ligação de eventos + inicialização)
+     ====================================================================== */
+  function handlePropertyInput(e) {
+    const t = e.target;
+    if (!t.dataset.prop) return;
+    const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+    const elData = product && product.elements.find(x => x.id === AppState.ui.selectedElementId);
+    if (!elData) return;
+    applyPropChange(elData, t.dataset.prop, t.value);
+    AppState.save();
+    renderCanvasForProduct(product); // só o canvas — preserva o foco do campo sendo digitado
+  }
+
+  function handlePropertiesClick(e) {
+    const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+    if (!product) return;
+    const elData = product.elements.find(x => x.id === AppState.ui.selectedElementId);
+
+    const boldBtn = e.target.closest('[data-bold-toggle]');
+    if (boldBtn && elData) {
+      const isBold = parseInt(elData.style.fontWeight, 10) >= 700;
+      elData.style.fontWeight = isBold ? '500' : '800';
+      AppState.save();
+      renderCanvasForProduct(product);
+      renderPropertiesPanel(product);
+      return;
+    }
+    const alignBtn = e.target.closest('[data-align]');
+    if (alignBtn && elData) {
+      elData.style.textAlign = alignBtn.dataset.align;
+      AppState.save();
+      renderCanvasForProduct(product);
+      renderPropertiesPanel(product);
+      return;
+    }
+    if (e.target.closest('#btn-duplicate-element') && elData) {
+      const copy = CanvasEngine.duplicateElement(product, elData.id);
+      AppState.ui.selectedElementId = copy.id;
+      AppState.save();
+      renderCanvasForProduct(product);
+      renderLayersPanel(product);
+      renderPropertiesPanel(product);
+      return;
+    }
+    if (e.target.closest('#btn-delete-element') && elData) {
+      CanvasEngine.deleteElement(product, elData.id);
+      AppState.ui.selectedElementId = null;
+      AppState.save();
+      renderCanvasForProduct(product);
+      renderLayersPanel(product);
+      renderPropertiesPanel(product);
+      return;
+    }
+    if (e.target.closest('#btn-replace-image') && elData) {
+      pendingImageTargetElId = elData.id;
+      document.getElementById('input-image-upload').click();
+    }
+  }
+
+  function addElementToSelectedProduct(newElPartial) {
+    const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+    if (!product) return;
+    const maxZ = Math.max(0, ...product.elements.map(x => x.zIndex));
+    const newEl = Object.assign({
+      id: Utils.uid('el'), dataField: null, zIndex: maxZ + 1, visible: true, style: {}
+    }, newElPartial);
+    product.elements.push(newEl);
+    AppState.ui.selectedElementId = newEl.id;
+    AppState.save();
+    renderCanvasForProduct(product);
+    renderLayersPanel(product);
+    renderPropertiesPanel(product);
+  }
+
+  function bindEvents() {
+    /* Navegação */
+    document.querySelectorAll('.nav-btn, .mobile-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    /* Modais genéricos */
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+      backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(backdrop.id); });
+    });
+    document.getElementById('btn-modal-confirm-yes').addEventListener('click', () => {
+      closeModal('modal-confirm');
+      if (confirmCallback) confirmCallback();
+      confirmCallback = null;
+    });
+    document.getElementById('btn-modal-confirm-no').addEventListener('click', () => {
+      closeModal('modal-confirm');
+      confirmCallback = null;
+    });
+
+    /* ---------- Cadastro ---------- */
+    document.getElementById('form-cadastro').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nome = document.getElementById('input-nome').value.trim();
+      const embalagem = document.getElementById('input-embalagem').value.trim();
+      const precoDe = Utils.parseBRLNumber(document.getElementById('input-precoDe').value);
+      const precoPor = Utils.parseBRLNumber(document.getElementById('input-precoPor').value);
+      const validadeRaw = document.getElementById('input-validade').value;
+      const copias = parseInt(document.getElementById('input-copias').value, 10) || 1;
+      const templateId = document.getElementById('select-template').value;
+      const pageSize = document.getElementById('input-pageSize').value;
+      const orientation = document.getElementById('input-orientation').value;
+      if (!nome) { Toasts.show('Informe o nome do produto.', 'error'); return; }
+      if (precoPor == null) { Toasts.show('Informe um preço por válido.', 'error'); return; }
+      const draft = getCadastroDraft();
+      QueueManager.addProduct({ nome, embalagem, precoDe, precoPor, validade: validadeRaw ? Utils.isoToBR(validadeRaw) : '', copias, templateId, pageSize, orientation, elements: draft.elements });
+      updateQueueBadge();
+      Toasts.show(`"${nome}" adicionado à fila.`, 'success');
+      e.target.reset();
+      document.getElementById('input-copias').value = 1;
+      document.getElementById('select-template').value = QueueManager.defaultTemplateId();
+      resetCadastroDraft();
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+      document.getElementById('input-nome').focus();
+    });
+    document.getElementById('input-nome').addEventListener('input', (e) => { getCadastroDraft().nome = e.target.value; renderCadastroCanvas(); });
+    document.getElementById('input-embalagem').addEventListener('input', (e) => { getCadastroDraft().embalagem = e.target.value; renderCadastroCanvas(); });
+    document.getElementById('input-precoDe').addEventListener('input', (e) => { getCadastroDraft().precoDe = Utils.parseBRLNumber(e.target.value); renderCadastroCanvas(); });
+    document.getElementById('input-precoPor').addEventListener('input', (e) => { getCadastroDraft().precoPor = Utils.parseBRLNumber(e.target.value) || 0; renderCadastroCanvas(); });
+    document.getElementById('input-validade').addEventListener('input', (e) => { getCadastroDraft().validade = e.target.value ? Utils.isoToBR(e.target.value) : ''; renderCadastroCanvas(); });
+    document.getElementById('select-template').addEventListener('change', (e) => {
+      const draft = getCadastroDraft();
+      draft.templateId = e.target.value;
+      draft.elements = QueueManager.buildElementsForTemplate(e.target.value);
+      AppState.ui.cadastroSelectedElementId = null;
+      renderCadastroCanvas();
+      renderCadastroPropertiesPanel();
+    });
+    document.getElementById('input-pageSize').addEventListener('change', (e) => { getCadastroDraft().pageSize = e.target.value; renderCadastroCanvas(); });
+    document.getElementById('input-orientation').addEventListener('change', (e) => { getCadastroDraft().orientation = e.target.value; renderCadastroCanvas(); });
+    document.getElementById('cadastro-properties-panel').addEventListener('input', handleCadastroPropertyInput);
+    document.getElementById('cadastro-properties-panel').addEventListener('change', handleCadastroPropertyInput);
+    document.getElementById('cadastro-properties-panel').addEventListener('click', handleCadastroPropertiesClick);
+    document.getElementById('btn-open-batch-import').addEventListener('click', () => {
+      openModal('modal-batch-import');
+    });
+    document.getElementById('btn-clear-batch').addEventListener('click', () => {
+      document.getElementById('textarea-batch-import').value = '';
+      document.getElementById('batch-import-result').classList.add('hidden');
+    });
+    document.getElementById('btn-process-batch').addEventListener('click', () => {
+      const text = document.getElementById('textarea-batch-import').value;
+      if (!text.trim()) { Toasts.show('Cole uma lista de produtos antes de importar.', 'error'); return; }
+      const defaults = {
+        pageSize: document.getElementById('input-batch-pageSize').value,
+        orientation: document.getElementById('input-batch-orientation').value,
+      };
+      const { imported, errors } = QueueManager.importBatch(text, defaults);
+      updateQueueBadge();
+      const resultEl = document.getElementById('batch-import-result');
+      resultEl.classList.remove('hidden');
+      let html = `<div class="flex items-center gap-2 text-sm font-semibold" style="color:${imported ? 'var(--verde)' : 'var(--danger)'}"><i data-lucide="${imported ? 'check-circle' : 'alert-circle'}" class="w-4 h-4"></i>${imported} produto(s) importado(s) com sucesso (${defaults.pageSize} · ${defaults.orientation === 'paisagem' ? 'Paisagem' : 'Retrato'})</div>`;
+      if (errors.length) html += `<div class="mt-2 text-xs text-[var(--danger)] space-y-0.5">` + errors.map(er => `<div>Linha ${er.line}: ${Utils.escapeHtml(er.reason)}</div>`).join('') + `</div>`;
+      resultEl.innerHTML = html;
+      refreshIcons();
+      if (imported > 0) {
+        Toasts.show(`${imported} produto(s) importados.`, 'success');
+        document.getElementById('textarea-batch-import').value = '';
+        if (!errors.length) closeModal('modal-batch-import');
+      }
+    });
+
+    /* ---------- Editor Visual ---------- */
+    document.getElementById('select-editor-product').addEventListener('change', (e) => {
+      AppState.ui.selectedProductId = e.target.value;
+      AppState.ui.selectedElementId = null;
+      renderEditorTab();
+    });
+    document.getElementById('select-editor-pageSize').addEventListener('change', (e) => {
+      const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+      if (!product) return;
+      product.pageSize = e.target.value;
+      AppState.save();
+      renderCanvasForProduct(product);
+    });
+    document.getElementById('select-editor-orientation').addEventListener('change', (e) => {
+      const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+      if (!product) return;
+      product.orientation = e.target.value;
+      AppState.save();
+      renderCanvasForProduct(product);
+    });
+    document.getElementById('btn-apply-template').addEventListener('click', () => {
+      const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+      if (!product) return;
+      const newTemplateId = document.getElementById('select-editor-template').value;
+      showConfirm('Aplicar este modelo substitui o layout atual deste produto (posições, textos livres e imagens adicionadas). Deseja continuar?', () => {
+        QueueManager.applyTemplateToProduct(product, newTemplateId);
+        AppState.ui.selectedElementId = null;
+        AppState.save();
+        renderEditorTab();
+        Toasts.show('Modelo aplicado.', 'success');
+      });
+    });
+    document.getElementById('btn-add-freetext').addEventListener('click', () => {
+      addElementToSelectedProduct({ type: 'freetext', x: 30, y: 45, width: 40, height: 10, content: 'Novo texto', style: { fontSize: 4, fontFamily: 'ui', fontWeight: '600', color: '#1C1917', textAlign: 'center' } });
+    });
+    document.getElementById('btn-add-image').addEventListener('click', () => {
+      pendingImageTargetElId = null;
+      pendingImageContext = 'editor';
+      document.getElementById('input-image-upload').click();
+    });
+    document.getElementById('input-image-upload').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      resizeImageToDataUrl(file, 500, (dataUrl) => {
+        if (pendingImageContext === 'cadastro') {
+          const draft = getCadastroDraft();
+          if (pendingImageTargetElId) {
+            const elData = draft.elements.find(x => x.id === pendingImageTargetElId);
+            if (elData) elData.content = dataUrl;
+          }
+          renderCadastroCanvas();
+          renderCadastroPropertiesPanel();
+          Toasts.show('Imagem atualizada.', 'success');
+        } else {
+          const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+          if (!product) return;
+          if (pendingImageTargetElId) {
+            const elData = product.elements.find(x => x.id === pendingImageTargetElId);
+            if (elData) elData.content = dataUrl;
+            AppState.save();
+            renderCanvasForProduct(product);
+            renderPropertiesPanel(product);
+          } else {
+            addElementToSelectedProduct({ type: 'image', x: 35, y: 5, width: 30, height: 20, content: dataUrl });
+          }
+          Toasts.show('Imagem adicionada.', 'success');
+        }
+      });
+      e.target.value = '';
+    });
+    document.getElementById('btn-add-qrcode').addEventListener('click', () => {
+      document.getElementById('input-qrcode-content').value = '';
+      openModal('modal-qrcode');
+    });
+    document.getElementById('btn-qrcode-confirm').addEventListener('click', () => {
+      const content = document.getElementById('input-qrcode-content').value.trim();
+      if (!content) { Toasts.show('Informe um link ou texto.', 'error'); return; }
+      addElementToSelectedProduct({ type: 'qrcode', x: 38, y: 40, width: 24, height: 24, content });
+      closeModal('modal-qrcode');
+    });
+    document.getElementById('btn-add-barcode').addEventListener('click', () => {
+      document.getElementById('input-barcode-content').value = '';
+      openModal('modal-barcode');
+    });
+    document.getElementById('btn-barcode-confirm').addEventListener('click', () => {
+      const content = document.getElementById('input-barcode-content').value.trim();
+      const format = document.getElementById('select-barcode-format').value;
+      if (!content) { Toasts.show('Informe um código.', 'error'); return; }
+      addElementToSelectedProduct({ type: 'barcode', x: 20, y: 80, width: 60, height: 15, content, style: { barcodeFormat: format } });
+      closeModal('modal-barcode');
+    });
+    document.getElementById('btn-save-as-template').addEventListener('click', () => {
+      if (!AppState.ui.selectedProductId) return;
+      document.getElementById('input-template-name').value = '';
+      openModal('modal-save-template');
+    });
+    document.getElementById('btn-save-template-confirm').addEventListener('click', () => {
+      const name = document.getElementById('input-template-name').value.trim();
+      if (!name) { Toasts.show('Dê um nome ao modelo.', 'error'); return; }
+      const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+      const baseTpl = QueueManager.getTemplate(product.templateId);
+      const newTpl = { id: Utils.uid('tpl'), name, isPreset: false, background: baseTpl ? baseTpl.background : '#FFFFFF', elements: Templates.cloneElementsWithNewIds(product.elements) };
+      AppState.get().templates.push(newTpl);
+      AppState.save();
+      closeModal('modal-save-template');
+      Toasts.show(`Modelo "${name}" salvo na biblioteca.`, 'success');
+    });
+    document.getElementById('properties-panel').addEventListener('input', handlePropertyInput);
+    document.getElementById('properties-panel').addEventListener('change', handlePropertyInput);
+    document.getElementById('properties-panel').addEventListener('click', handlePropertiesClick);
+    document.getElementById('layers-list').addEventListener('click', (e) => {
+      const product = QueueManager.getProduct(AppState.ui.selectedProductId);
+      if (!product) return;
+      const actionBtn = e.target.closest('[data-action]');
+      if (actionBtn) {
+        const id = actionBtn.dataset.id, action = actionBtn.dataset.action;
+        if (action === 'toggle-visibility') CanvasEngine.toggleVisibility(product, id);
+        if (action === 'bring-front') CanvasEngine.bringToFront(product, id);
+        if (action === 'send-back') CanvasEngine.sendToBack(product, id);
+        AppState.save();
+        renderCanvasForProduct(product);
+        renderLayersPanel(product);
+        return;
+      }
+      const row = e.target.closest('[data-layer-id]');
+      if (row) selectElement(row.dataset.layerId, product);
+    });
+
+    /* ---------- Fila de Impressão ---------- */
+    document.getElementById('select-media-type').addEventListener('change', (e) => { AppState.get().settings.mediaType = e.target.value; AppState.save(); toggleMediaTypeSections(); });
+    document.getElementById('select-page-size').addEventListener('change', (e) => { AppState.get().settings.pageSize = e.target.value; AppState.save(); });
+    document.getElementById('select-orientation').addEventListener('change', (e) => { AppState.get().settings.orientation = e.target.value; AppState.save(); });
+    document.getElementById('select-grid-preset').addEventListener('change', (e) => {
+      applyGridPreset(e.target.value); AppState.save(); toggleMediaTypeSections();
+      document.getElementById('input-grid-cols').value = AppState.get().settings.gridCols;
+      document.getElementById('input-grid-rows').value = AppState.get().settings.gridRows;
+    });
+    document.getElementById('input-grid-cols').addEventListener('input', (e) => { AppState.get().settings.gridCols = Math.max(1, parseInt(e.target.value, 10) || 1); AppState.save(); });
+    document.getElementById('input-grid-rows').addEventListener('input', (e) => { AppState.get().settings.gridRows = Math.max(1, parseInt(e.target.value, 10) || 1); AppState.save(); });
+    document.getElementById('queue-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = btn.dataset.id, action = btn.dataset.action;
+      if (action === 'edit') { AppState.ui.selectedProductId = id; AppState.ui.selectedElementId = null; switchTab('editor'); }
+      else if (action === 'duplicate') { QueueManager.duplicateProduct(id); renderFilaTab(); updateQueueBadge(); Toasts.show('Produto duplicado.', 'success'); }
+      else if (action === 'remove') { showConfirm('Remover este produto da fila?', () => { QueueManager.removeProduct(id); renderFilaTab(); updateQueueBadge(); }); }
+    });
+    document.getElementById('queue-list').addEventListener('change', (e) => {
+      if (e.target.dataset.copiasId) {
+        const v = parseInt(e.target.value, 10);
+        QueueManager.updateProduct(e.target.dataset.copiasId, { copias: (isFinite(v) && v > 0) ? v : 1 });
+        renderFilaTab();
+      }
+      if (e.target.dataset.sizeId) {
+        const [pageSize, orientation] = e.target.value.split('|');
+        QueueManager.updateProduct(e.target.dataset.sizeId, { pageSize, orientation });
+        renderFilaTab();
+      }
+    });
+    document.getElementById('btn-clear-queue').addEventListener('click', () => {
+      showConfirm('Isso remove todos os produtos da fila atual (o histórico não é afetado). Deseja continuar?', () => {
+        QueueManager.clearQueue(); renderFilaTab(); updateQueueBadge(); Toasts.show('Fila limpa.', 'success');
+      });
+    });
+    document.getElementById('btn-export-backup').addEventListener('click', () => {
+      const payload = Object.assign({}, AppState.get(), { exportedAt: new Date().toISOString(), version: 1 });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `backup-cartazpro-${Utils.dateStamp()}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      Toasts.show('Backup exportado.', 'success');
+    });
+    document.getElementById('btn-import-backup').addEventListener('click', () => document.getElementById('input-import-backup').click());
+    document.getElementById('input-import-backup').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.products)) throw new Error('formato inválido');
+          showConfirm('Importar este backup substitui os produtos, modelos e histórico atuais. Deseja continuar?', () => {
+            AppState.replaceAll(data);
+            renderFilaTab(); updateQueueBadge();
+            Toasts.show('Backup importado com sucesso.', 'success');
+          });
+        } catch (err) { Toasts.show('Arquivo de backup inválido.', 'error'); }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+    document.getElementById('print-size-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-size-chip]');
+      if (!btn || btn.disabled) return;
+      AppState.ui.selectedPrintSize = btn.dataset.sizeChip;
+      AppState.ui.selectedPrintOrientation = null;
+      renderPrintSizeChips();
+    });
+    document.getElementById('print-orientation-chips').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-orient-chip]');
+      if (!btn) return;
+      AppState.ui.selectedPrintOrientation = btn.dataset.orientChip;
+      renderPrintSizeChips();
+    });
+    document.getElementById('btn-print-queue').addEventListener('click', () => {
+      const isEtiqueta = AppState.get().settings.mediaType === 'etiqueta';
+      const groupKey = isEtiqueta ? null : getSelectedPrintGroupKey();
+      const result = PrintEngine.printQueue(groupKey);
+      if (result) { updateQueueBadge(); renderFilaTab(); Toasts.show('Lote enviado para impressão e registrado no histórico.', 'success'); }
+    });
+
+    /* ---------- Modelos ---------- */
+    document.getElementById('templates-grid').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const id = btn.dataset.id, action = btn.dataset.action;
+      const tpl = AppState.get().templates.find(t => t.id === id);
+      if (!tpl) return;
+      if (action === 'duplicate-template') {
+        const copy = { id: Utils.uid('tpl'), name: tpl.name + ' (cópia)', isPreset: false, background: tpl.background, elements: Templates.cloneElementsWithNewIds(tpl.elements) };
+        AppState.get().templates.push(copy); AppState.save(); renderModelosTab();
+        Toasts.show('Modelo duplicado. Já pode ser usado e editado.', 'success');
+      }
+      if (action === 'set-default-template') {
+        QueueManager.setDefaultTemplate(id);
+        renderModelosTab();
+        Toasts.show(`"${tpl.name}" agora é o modelo padrão para novos produtos.`, 'success');
+      }
+      if (action === 'delete-template') {
+        showConfirm(`Excluir o modelo "${tpl.name}"? Produtos que já usam este modelo mantêm o layout atual.`, () => {
+          AppState.get().templates = AppState.get().templates.filter(t => t.id !== id);
+          AppState.save(); renderModelosTab();
+          Toasts.show('Modelo excluído.', 'success');
+        });
+      }
+    });
+
+    /* ---------- Estatísticas ---------- */
+    document.getElementById('history-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-reprint-id]');
+      if (!btn) return;
+      const p = QueueManager.reprintFromHistory(btn.dataset.reprintId);
+      if (p) { updateQueueBadge(); Toasts.show(`"${p.nome}" adicionado novamente à fila.`, 'success'); }
+    });
+    document.getElementById('btn-clear-history').addEventListener('click', () => {
+      showConfirm('Isso apaga todo o histórico de impressões. As estatísticas de "mais impresso" serão zeradas. Continuar?', () => {
+        QueueManager.clearHistory(); renderEstatisticasTab(); Toasts.show('Histórico limpo.', 'success');
+      });
+    });
+  }
+
+  function init() {
+    AppState.load();
+    bindEvents();
+    updateQueueBadge();
+    switchTab('cadastro');
+    refreshIcons();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  return { switchTab, renderFilaTab, renderEditorTab, renderModelosTab, renderEstatisticasTab };
+})();
+</script>
+</body>
+</html>
